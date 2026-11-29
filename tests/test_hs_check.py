@@ -320,6 +320,74 @@ class TestRulesAreTheSource(unittest.TestCase):
             for token in ("\\boxed", "\\leqq", "\\dfrac", "\\binom", "\\therefore", "……①"):
                 self.assertNotIn(token, text, "{} に {}".format(rel, token))
 
+    # 書いた後に記号・言い回しの差し替えだけで直せる規則は hs_check.py だけに書く。
+    # 規則ごとに，SKILL.md・references で同じ禁止を書き直したときに現れる語を持たせる。
+    DOUBLE = {
+        "boxed": r"\\boxed", "ineq": r"\\(?:le|ge|leq|geq)(?![A-Za-z])|[≤≥]|≦\s*≧", "implies": r"\\implies",
+        "iff": r"本当に同値|同値の(?:とき|ところ)だけ", "forall-exists": r"\\forall|\\exists|[∀∃]",
+        "prod": r"\\prod|総乗", "binom": r"\\binom", "mathbb": r"\\mathbb|白抜き|数の集合は記号",
+        "logic": r"\\(?:lnot|land|lor)(?![A-Za-z])", "langle": r"\\langle", "Vert": r"\\Vert|二重線",
+        "bold-vector": r"\\(?:mathbf|boldsymbol|bm)(?![A-Za-z])|太字", "hyperbolic": r"\\(?:sinh|cosh|tanh)",
+        "cot-sec-csc": r"\\(?:cot|sec|csc)(?![A-Za-z])", "ln": r"\\ln(?![A-Za-z])", "exp": r"\\exp(?![A-Za-z])",
+        "floor-ceil": r"\\l(?:floor|ceil)", "nmid": r"\\nmid", "gcd": r"\\(?:gcd|lcm)", "bmod": r"\\bmod",
+        "cond-prob": r"P\(B\s*(?:\||\\mid)", "Pi-perm": r"\\Pi_", "max-min": r"\\(?:max|min)(?![A-Za-z])",
+        "pmatrix": r"pmatrix|縦ベクトル", "mapsto": r"\\mapsto", "approx": r"\\(?:approx|simeq|sim)(?![A-Za-z])",
+        "therefore": r"\\(?:therefore|because)|[∴∵]", "qed-square": r"\\(?:qed|blacksquare)|∎",
+        "defeq": r":=|\\triangleq", "words-en": r"s\.t\.|Q\.E\.D|w\.l\.o\.g", "phi": r"\\phi(?![A-Za-z])",
+        "env": r"`align`|\\begin\{(?:align|equation|eqnarray|gather)\*?\}", "tag-label": r"\\(?:tag|label|eqref)(?![A-Za-z])",
+        "macro-def": r"\\(?:newcommand|renewcommand|DeclareMathOperator)", "custom-macro": r"\\n[CP]r",
+        "tabular": r"tabular", "textcircled": r"textcircled", "mbox": r"\\[mh]box", "vec-subscript": r"矢印の外",
+        "prime-power": r"\{[A-Za-z]'\}\^", "si-units": r"siunitx|\\(?:si|SI|degree|celsius)(?![A-Za-z])",
+        "frac": r"`\\frac`|\\frac は", "circled-in-math": r"(?:丸数字|①).{0,12}数式の外", "table-pipe": r"縦線を書かない|縦線 `?\|`? が区切り",
+        "text-blank": r"空欄の記号.{0,6}(?:数式|式)に|\\text\{[ァ-ヶ]\}", "displaystyle": r"displaystyle`? ?を付け",
+        "unit-italic": r"単位は立体", "unit-nospace": r"数値と単位の間", "dollar-unclosed": r"閉じ忘れ",
+        "display-blank": r"\$\$ の中に空行", "code-wrap": r"コードブロックで囲", "bullet": r"箇条書きを使わない|\(i\)\(ii\)・\[1\]\[2\] で区切",
+        "answer-inline": r"独立した行", "after-answer-check": r"答\*?\*? の後.{0,4}(?:確認|検算|補足)|答の後に確認",
+        "check-line": r"件数だけ", "sections": r"方針・解説・別解・参考", "eqno-format": r"`[^`]*……①`", "eqno-paren-digit": r"小問(?:の)?番号と紛れ",
+        "eqno-mixed": r"1題(?:の中で|を通して)変え", "eqno-display-mix": r"字下げの形にそろえ",
+        "memo": r"検算は出力前|検算の過程|本文には書いていない", "desu-masu": r"「である」体", "touten": r"「，」「。」",
+        "alt-text": r"代替テキスト", "fig-number": r"解図1，解図2|裸で書",
+    }
+    # 解き方に関わる規則（指摘されると解き方からやり直しになる）。SKILL.md の解き方の禁止と references に残す
+    METHOD = {"arc-trig", "partial-nabla", "landau", "complex-exp", "vec-cross", "dot-derivative", "d-dt", "integral",
+              "congruence", "sufficient", "obvious", "memo-scope"}
+    # 語で見分けにくいか，書く前に知っておく必要があって本文に残すもの（memo-file は SKILL.md の「答案の前後に作業報告を書かない」，
+    # eqno-problem は notation.md 13節の系列の表，answer-missing は答案の形の説明として残す）
+    UNGUARDED = {"longrightarrow-if", "text-long", "text-unit", "unit-maybe", "paren-delim", "answer-missing",
+                 "answer-missing-proof", "after-answer", "kaitou-missing", "eqno-problem", "memo-file", "svg-missing"}
+    TERM_WHY = ("大学の用語で，教科書の言葉ではない", "教科書の用語と違う")
+
+    def _skill_lines(self):
+        for rel in ("high-school-math-answers", "high-school-physics-answers"):
+            names = ["SKILL.md"] + ["references/" + n for n in sorted(os.listdir(os.path.join(SKILLS, rel, "references")))
+                                    if n.endswith(".md") and n != "check-rules.md"]
+            for name in names:
+                for i, line in enumerate(self._read(rel + "/" + name).splitlines(), 1):
+                    # 検査へ委ねる行（「…は hs_check.py が検査する」）は規則の書き直しではない
+                    if not re.search(r"hs_check\.py|check-rules\.md|検査が", line):
+                        yield "{}/{}:{}".format(rel, name, i), name, line
+
+    def test_every_rule_is_classified(self):
+        rule_ids = {r[0] for r in hs.RULES} | set(hs.MATH_RULES) | set(hs.FORM_RULES)
+        self.assertEqual(rule_ids, set(self.DOUBLE) | self.METHOD | self.UNGUARDED,
+                         "新しい規則は DOUBLE（差し替えで直せる）・METHOD（解き方）・UNGUARDED のどれかに入れる")
+        self.assertFalse(set(self.DOUBLE) & self.METHOD)
+
+    def test_skill_and_references_do_not_repeat_checked_rules(self):
+        # 差し替えで直せる規則（記号・命令・書式・用語）は hs_check.py のメッセージが正本。本文・references に書き直さない
+        terms = [w[0] for w in hs.WORDS if w[3] in self.TERM_WHY]
+        found = []
+        for where, name, line in self._skill_lines():
+            for rid, pattern in self.DOUBLE.items():
+                if rid == "sections" and name == "SKILL.md":
+                    continue  # 「求められない限り方針・解説・別解・参考は書かない」は SKILL.md の目的に1か所だけ置く
+                if re.search(pattern, line):
+                    found.append("{} [{}] {}".format(where, rid, line.strip()[:60]))
+            for pattern in terms:
+                if re.search(pattern, line):
+                    found.append("{} [用語 {}] {}".format(where, pattern, line.strip()[:60]))
+        self.assertEqual(found, [], "hs_check.py の規則と同じ内容が残っている（例はメッセージへ移す）")
+
     def test_skill_text_lists_forbidden_methods(self):
         # 解き方の禁止は書く前に知っている必要があるので，SKILL.md 本文に短い一覧で置く（版 D'）
         wants = {"high-school-math-answers/SKILL.md": ("ロピタル", "テイラー展開", "外積", "逆三角関数", "一様収束", "順序交換", "コーシーの平均値の定理"),

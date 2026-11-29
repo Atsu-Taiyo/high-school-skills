@@ -13,9 +13,9 @@ Python が使えず検査を実行できないときは，この一覧で答案�
 | ERROR | implies | `\\implies(?![A-Za-z])` | 教科書の「ならば」は ⇒（\implies は使わない） → 「ならば」は \Rightarrow |
 | WARN | longrightarrow-if | `\\Longrightarrow(?![A-Za-z])\|⟹` | ⟹ は教科書の「ならば」の記号でなく，式変形の矢印にも使わない → 「ならば」なら \Rightarrow。式変形の矢印なら言葉（よって）でつなぐ |
 | ERROR | forall-exists | `\\(?:forall\|exists\|nexists)(?![A-Za-z])\|[∀∃]` | 教科書にない記号（範囲外） → 「すべての…について」「…が存在する」と言葉で書く |
-| ERROR | prod | `\\prod(?![A-Za-z])` | 教科書にない記号（範囲外） → 積は書き並べる（$a_{1}a_{2}\cdots a_{n}$，$n!$） |
+| ERROR | prod | `\\prod(?![A-Za-z])` | 教科書にない記号（範囲外） → 積は書き並べる（$\prod_{k=1}^{n}\dfrac{k+1}{k}$ → $\dfrac{2}{1}\cdot\dfrac{3}{2}\cdots\dfrac{n+1}{n}=n+1$。$a_{1}a_{2}\cdots a_{n}$，$n!$） |
 | ERROR | binom | `\\[dt]?binom(?![A-Za-z])` | 組合せの記号が教科書と違う → 組合せは {}_{n}\mathrm{C}_{r} |
-| ERROR | mathbb | `\\mathbb(?![A-Za-z])` | 教科書にない記号（範囲外） → 「実数」などと言葉で書く |
+| ERROR | mathbb | `\\mathbb(?![A-Za-z])` | 教科書にない記号（範囲外） → 言葉で書く（$x\in\mathbb{R}$ → 「$x$ は実数」，「$n$ は自然数」） |
 | ERROR | logic | `\\(?:land\|lor\|lnot\|neg\|wedge\|vee)(?![A-Za-z])` | 教科書にない記号（範囲外） → 「かつ」「または」「…でない」 |
 | ERROR | bold-vector | `\\(?:mathbf\|boldsymbol\|bm)(?![A-Za-z])` | 教科書のベクトルは矢印で書く → ベクトルは \vec{a} |
 | ERROR | arc-trig | `\\arc(?:sin\|cos\|tan)(?![A-Za-z])\|\\(?:sin\|cos\|tan)\s*\^\s*\{?\s*-\s*1` | 逆三角関数は高校の範囲外 → 角を文字でおく（「$\tan\alpha=2$ を満たす角 $\alpha$」），積分は $x=\tan\theta$ などの置換積分 |
@@ -53,7 +53,7 @@ Python が使えず検査を実行できないときは，この一覧で答案�
 | ERROR | table-pipe | 表の中の \| は列の区切りと衝突して表が崩れる → 表の中の数式に縦線 \| を書かない（\lvert x\rvert） |
 | WARN | text-long | 数式の中の文は字体と改行が本文とずれる → \text{} に入れてよいのは「かつ」「または」程度の短い語だけ |
 | WARN | text-unit | \text{} の単位は字体が本文と違う → 点の名前・単位は \mathrm{}（\text{} にしない） |
-| ERROR | text-blank | 空欄の記号は量でないので式に入れない → 空欄の記号を数式に入れない（「アは $mg\sin\theta$」と文で書く） |
+| ERROR | text-blank | 空欄の記号は量でないので式に入れない → 空欄の記号を数式に入れない（$\text{ア}=mg\sin\theta$ → 「**答**　ア：$mg\sin\theta$」。$v_{\text{ウ}}$ → $v_{1}$ とおいて「**答**　ウ：$v_{1}=\sqrt{2gh}$」） |
 | WARN | displaystyle | 文中の lim・Σ・∫ は小さく組まれて読みにくい → 文中の \lim・\sum・\int には \displaystyle |
 | ERROR | unit-italic | 単位が斜体になり量記号と区別できない → 単位は立体で数値との間に空白1つ（3.0\ \mathrm{m/s}） |
 | ERROR | unit-nospace | 数値と単位がくっつく → 数値と単位の間は空白1つ（3.0\ \mathrm{m/s}） |
