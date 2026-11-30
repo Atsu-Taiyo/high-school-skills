@@ -4,7 +4,7 @@ description: 高校数学（数学Ⅰ・Ⅱ・Ⅲ・A・B・C，新課程）や�
 license: MIT
 metadata:
   author: Atsu-Taiyo
-  version: "1.3.0"
+  version: "1.1.0"
 ---
 
 # 高校数学の答案を書く

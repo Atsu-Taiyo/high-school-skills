@@ -4,7 +4,7 @@ description: 高校物理（物理基礎・物理，新課程。力学・熱・�
 license: MIT
 metadata:
   author: Atsu-Taiyo
-  version: "1.3.0"
+  version: "1.1.0"
 ---
 
 # 高校物理の答案を書く

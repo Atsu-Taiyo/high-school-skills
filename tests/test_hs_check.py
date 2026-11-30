@@ -69,6 +69,86 @@ f'(x)=1-\\frac1x=\\frac{x-1}{x}.
 """
 
 
+# 証明だけの問題（$x>0$ のとき $e^{x}>1+x+\dfrac{x^{2}}{2}$ を証明せよ）に DeepSeek v4.1 Flash が書いた実際の答案2件。
+# どちらも（証明終）で閉じた正しい答案で，前の版では answer-missing-proof の WARN が出ていた。
+PROOF_PROBLEM = r"""$x>0$ のとき，
+
+$$e^{x}>1+x+\dfrac{x^{2}}{2}$$
+
+が成り立つことを証明せよ。
+"""
+
+PROOF_ANSWERS = [r"""**解答**
+
+$$f(x)=e^{x}-\Bigl(1+x+\dfrac{x^{2}}{2}\Bigr)$$
+
+とおく。$x>0$ のとき $f(x)>0$ であることを示せばよい。
+
+$f(x)$ を2回微分すると
+
+$$f'(x)=e^{x}-1-x,\qquad f''(x)=e^{x}-1$$
+
+$x>0$ のとき，$e>1$ であるから $e^{x}>e^{0}=1$ であり，よって
+
+$$f''(x)=e^{x}-1>0$$
+
+である。したがって，$f'(x)$ は $x\geqq 0$ において増加する。ここで
+
+$$f'(0)=e^{0}-1-0=0$$
+
+であるから，$x>0$ のとき
+
+$$f'(x)>f'(0)=0$$
+
+となる。ゆえに，$f(x)$ も $x\geqq 0$ において増加する。ここで
+
+$$f(0)=e^{0}-\Bigl(1+0+\dfrac{0^{2}}{2}\Bigr)=1-1=0$$
+
+であるから，$x>0$ のとき
+
+$$f(x)>f(0)=0$$
+
+となる。すなわち
+
+$$e^{x}-\Bigl(1+x+\dfrac{x^{2}}{2}\Bigr)>0$$
+
+である。よって
+
+$$e^{x}>1+x+\dfrac{x^{2}}{2}$$
+
+が成り立つ。（証明終）
+""", r"""**解答**
+
+$$f(x)=e^{x}-\Bigl(1+x+\dfrac{x^{2}}{2}\Bigr)$$
+
+とおく。$x>0$ のとき $f(x)>0$ であることを示せばよい。
+
+$f(x)$ を微分すると
+
+$$f'(x)=e^{x}-(1+x)$$
+
+ここで $g(x)=e^{x}-(1+x)$ とおくと
+
+$$g'(x)=e^{x}-1$$
+
+$x>0$ のとき，$e^{x}>e^{0}=1$ であるから $g'(x)>0$ である。よって，$g(x)$ は $x\geqq 0$ で単調に増加する。$g(0)=e^{0}-1=0$ であるから，$x>0$ のとき
+
+$$g(x)>g(0)=0$$
+
+すなわち $f'(x)>0$ である。
+
+したがって，$f(x)$ は $x\geqq 0$ で単調に増加する。$f(0)=1-1=0$ であるから，$x>0$ のとき
+
+$$f(x)>f(0)=0$$
+
+ゆえに
+
+$$e^{x}-\Bigl(1+x+\dfrac{x^{2}}{2}\Bigr)>0$$
+
+よって，$x>0$ のとき $e^{x}>1+x+\dfrac{x^{2}}{2}$ が成り立つ。（証明終）
+"""]
+
+
 class TestImageOnlyAnswer(unittest.TestCase):
     def test_detects_known_problems(self):
         found = ids(IMAGE_ONLY, level="ERROR")
@@ -124,6 +204,10 @@ class TestMath(unittest.TestCase):
         self.assertIn("circled-in-math", ids(answer("$x>1\\quad①$")))
         self.assertIn("circled-in-math", ids(answer("$\\text{①}$")))
         self.assertNotIn("circled-in-math", ids(GOOD_MATH))
+        # 直した形の見本はメッセージが持つ（SKILL.md・references には書かない）。見本そのものは検査を通る
+        fix = hs.MATH_RULES["circled-in-math"][3]
+        self.assertIn("「　$x+y=3$　……①」", fix)
+        self.assertFalse(ids(answer("　$x+y=3$　……①\n\n① より $x=2$ である。")) & {"circled-in-math", "eqno-format"})
 
     def test_table_pipe(self):
         table = "| $x$ | $|x|$ |\n|---|---|\n| $1$ | $1$ |"
@@ -151,7 +235,26 @@ class TestForm(unittest.TestCase):
         self.assertIn("answer-missing", ids("**解答**\n\n$x=2$ である。\n"))
         self.assertNotIn("answer-missing", ids(GOOD_MATH))
         self.assertNotIn("answer-missing", ids("**解答**\n\n$x=2$\n\n**答（2）**　$x=2$\n"))
-        self.assertIn("answer-missing-proof", ids("**解答**\n\nよって成り立つ。（証明終）\n", level="WARN"))
+
+    def test_proof_closed_by_qed_needs_no_answer_line(self):
+        # （証明終）で閉じた証明は **答** の行が無くてよい
+        proof = "**解答**\n\n$x>0$ より $x^{2}>0$ である。よって成り立つ。（証明終）\n"
+        self.assertFalse(ids(proof) & {"answer-missing", "answer-missing-proof"})
+        self.assertFalse(ids(proof.replace("（証明終）", "(証明終)")) & {"answer-missing", "answer-missing-proof"})
+        # 返答の末尾の検査の行は（証明終）の後の本文に数えない
+        self.assertEqual(ids(proof + "\n---\n\n検査：ERROR 0 件・WARN 0 件\n"), set())
+        self.assertIn("check-line", ids(proof + "\n---\n\n検査：ERROR 0 件・WARN 0 件（answer.md に保存）\n"))
+        # （証明終）の後に本文が続いて **答** が無いときは確かめさせる（(1) が証明，(2) が値を求める問題）
+        mixed = proof + "\n(2) $x=2$ のとき，求める値は $4$ である。\n"
+        self.assertIn("answer-missing-proof", ids(mixed, level="WARN"))
+        self.assertNotIn("answer-missing-proof", ids(mixed + "\n**答**　$4$\n"))
+        # 物理の答案は **答** で閉じる
+        self.assertIn("answer-missing", ids(proof, "physics", level="ERROR"))
+
+    def test_real_proof_answers_have_no_findings(self):
+        for i, text in enumerate(PROOF_ANSWERS, 1):
+            self.assertEqual(hs.lint_text(text, "math", PROOF_PROBLEM), [], "証明の答案 {}".format(i))
+            self.assertEqual(hs.lint_text(text, "math", None), [], "証明の答案 {}（問題文なし）".format(i))
 
     def test_after_answer(self):
         self.assertIn("after-answer-check", ids(GOOD_MATH + "\n（確認：$x=2$ を代入すると成り立つ）\n", level="ERROR"))
@@ -431,6 +534,35 @@ class TestRulesAreTheSource(unittest.TestCase):
         proc = subprocess.run([sys.executable, MATH_SCRIPT, "rules", "--subject", "physics"], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)
         self.assertIn("微分方程式", proc.stdout)
+
+
+class TestVersions(unittest.TestCase):
+    """同時に配るものの版は1つ：plugin.json・marketplace.json・README のバッジ・各 SKILL.md・hs_check.py。"""
+
+    def test_versions_agree(self):
+        import json
+
+        def read(*rel):
+            with open(os.path.join(ROOT, *rel), encoding="utf-8") as handle:
+                return handle.read()
+
+        found = {".claude-plugin/plugin.json": json.loads(read(".claude-plugin", "plugin.json"))["version"]}
+        plugins = json.loads(read(".claude-plugin", "marketplace.json"))["plugins"]
+        self.assertEqual(len(plugins), 1)
+        found[".claude-plugin/marketplace.json"] = plugins[0]["version"]
+        badge = re.search(r"img\.shields\.io/badge/version-([0-9][^-]*)-", read("README.md"))
+        self.assertTrue(badge, "README.md に版のバッジがない")
+        found["README.md のバッジ"] = badge.group(1)
+        skills = sorted(n for n in os.listdir(SKILLS) if os.path.isfile(os.path.join(SKILLS, n, "SKILL.md")))
+        self.assertEqual(len(skills), 3)
+        for name in skills:
+            front = read("skills", name, "SKILL.md").split("\n---\n")[0]
+            m = re.search(r'^metadata:\n(?:  .*\n)*?  version: "([^"]+)"$', front, re.M)
+            self.assertTrue(m, "{}/SKILL.md の frontmatter に metadata.version がない".format(name))
+            found["skills/{}/SKILL.md".format(name)] = m.group(1)
+        found["hs_check.py の __version__"] = hs.__version__
+        self.assertRegex(found[".claude-plugin/plugin.json"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual(len(set(found.values())), 1, "版が食い違っている：{}".format(found))
 
 
 class TestCopies(unittest.TestCase):

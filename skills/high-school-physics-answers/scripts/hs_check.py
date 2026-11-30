@@ -158,7 +158,7 @@ MATH_RULES = {
     "frac": ("ERROR", BOTH, "\\frac は文中で小さく組まれ，教科書の分数の大きさと違う",
         "分数は \\dfrac（\\frac は指数・添字の中だけ）"),
     "circled-in-math": ("ERROR", BOTH, "丸数字は KaTeX のフォントに無く，数式の中では警告が出て位置がずれる",
-        "丸数字・丸囲み文字は数式の外に書く（KaTeX が警告を出す）"),
+        "丸数字・丸囲み文字は数式の外に書く。式番号は「　$x+y=3$　……①」の形（行頭と「……①」の前は全角空白）"),
     "table-pipe": ("ERROR", BOTH, "表の中の | は列の区切りと衝突して表が崩れる",
         "表の中の数式に縦線 | を書かない（\\lvert x\\rvert）"),
     "text-long": ("WARN", BOTH, "数式の中の文は字体と改行が本文とずれる",
@@ -192,7 +192,7 @@ FORM_RULES = {
     "answer-missing": ("ERROR", BOTH, "答案は独立した「**答**」の行で閉じる決まり",
         "独立した行の「**答**　…」がない"),
     "answer-missing-proof": ("WARN", MATH, "答案は「**答**」の行か（証明終）で閉じる決まり",
-        "「**答**」の行がない（証明だけの問題でも，結論を **答** に書くか確かめる）"),
+        "（証明終）の後に本文が続き，「**答**」の行がない（証明の後で求めたものがあれば **答** に書く）"),
     "answer-inline": ("WARN", BOTH, "答が本文に埋もれて採点者が見つけにくい",
         "**答** が行の途中にある（独立した行にする）"),
     "after-answer-check": ("ERROR", BOTH, "答案は **答** で閉じ，検算や補足は載せない",
@@ -454,6 +454,7 @@ MEMO = [
 ]
 
 ANSWER_RE = re.compile(r"^\s*\*\*\s*答\s*(?:[（(][^）)*]*[）)])?\s*\*\*")
+PROOF_END_RE = re.compile(r"[（(]\s*証明終(?:わり)?\s*[)）]")
 CHECK_LINE_RE = re.compile(r"^(?:\*\*)?検査(?:\*\*)?\s*[：:]\s*ERROR\s*\d+\s*件\s*[・，,、]\s*WARN\s*\d+\s*件[。]?$")
 SECTION_WORDS = r"(?:方針|解説|別解|参考|補足|考え方|解き方の方針|ポイント)"
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㋐㋑㋒㋓㋔㋕㋖㋗㋘㋙㋚㋛㋜㋝㋞"
@@ -743,9 +744,12 @@ def _check_lines(doc, subj, problem):
     lines = doc.lines
     nlines = len(lines)
     answer_lines = [i + 1 for i, l in enumerate(lines) if ANSWER_RE.match(l)]
+    proof_lines = [i + 1 for i, l in enumerate(lines) if PROOF_END_RE.search(l)]
+    # 答案の結び：最後の **答** の行。**答** が無ければ最後の（証明終）の行
+    closing = answer_lines[-1] if answer_lines else (proof_lines[-1] if proof_lines else None)
     sep_after = None
-    if answer_lines:
-        for i in range(answer_lines[-1], nlines):
+    if closing:
+        for i in range(closing, nlines):
             if re.match(r"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$", lines[i]):
                 sep_after = i + 1
                 break
@@ -753,10 +757,13 @@ def _check_lines(doc, subj, problem):
 
     # **答**
     if not answer_lines:
-        if any("（証明終）" in l or "(証明終)" in l for l in lines):
-            doc.add("answer-missing-proof" if subj == "math" else "answer-missing", 1, "")
-        else:
+        if not proof_lines or subj != "math":
             doc.add("answer-missing", 1, "")
+        else:
+            tail = [l.strip() for l in lines[:body_end] if l.strip()]
+            # （証明終）で閉じた証明は **答** が無くてよい。（証明終）の後に本文が続くときだけ確かめさせる
+            if not re.search(PROOF_END_RE.pattern + r"\s*$", tail[-1]):
+                doc.add("answer-missing-proof", proof_lines[-1], lines[proof_lines[-1] - 1])
     for i, l in enumerate(lines[:body_end], 1):
         if re.search(r"\*\*\s*答\s*\*\*", l) and not ANSWER_RE.match(l) and i not in doc.display_lines:
             doc.add("answer-inline", i, l)
