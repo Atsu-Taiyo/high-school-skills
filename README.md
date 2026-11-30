@@ -1,42 +1,146 @@
 # high-school-skills
 
-日本の高校数学・物理の答案らしい解答を書き，教材用の図を SVG で描くための Agent Skills 集（Claude Code プラグイン）。
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](.claude-plugin/plugin.json)
+[![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757.svg)](https://code.claude.com/docs/en/plugins)
+[![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-8A2BE2.svg)](https://agentskills.io/)
+
+[English](#english)
+
+日本の高校数学・物理の問題に「答案らしい」解答を書かせる Agent Skills と，教材用の図を SVG で描くスキルをまとめた Claude Code プラグインです。
+
+## 何が変わるか
+
+同じ問題 $`\displaystyle\lim_{x\to 0}\dfrac{e^{x}-1-x}{x^{2}}`$ を，スキルなしとスキルありで解かせた答案です。どちらも評価で DeepSeek v4.1 Flash が書いたものの抜粋で，「（前略）」「（中略）」の所を省き，見出しを太字に替えています。
+
+**スキルなし**
+
+> （前略）
+>
+> **解き方（マクローリン展開による）**
+>
+> $`e^x`$ のマクローリン展開より
+>
+> $$e^{x}=1+x+\frac{x^{2}}{2!}+\frac{x^{3}}{3!}+\cdots$$
+>
+> （中略）
+>
+> **別解（ロピタルの定理を2回）**
+>
+> $`x\to 0`$ で分子・分母ともに $`0`$ なのでロピタルの定理が使える。
+>
+> $$\lim_{x\to 0}\frac{e^{x}-1-x}{x^{2}}\overset{\text{L'H}}{=}\lim_{x\to 0}\frac{e^{x}-1}{2x}$$
+>
+> （中略）
+>
+> **答え：$`\dfrac{1}{2}`$**
+>
+> （$`e^x-1-x`$ が $`x^2`$ のオーダーで消える、という点がこの極限のポイントです。）
+
+**スキルあり**
+
+> **解答**
+>
+> $`t\neq 0`$ のとき
+>
+> 　$`e^{t}-1=\displaystyle\int_{0}^{t}e^{s}\,ds`$
+>
+> である。$`s`$ が $`0`$ と $`t`$ の間にあるとき，$`e^{s}`$ は $`1`$ と $`e^{t}`$ の間にあるから
+>
+> 　$`t<e^{t}-1<t e^{t}`$　……①
+>
+> [1] $`x>0`$ のとき
+>
+> $`0<t<x`$ とすると，$`t>0`$ であるから $`e^{t}<e^{x}`$ より $`t e^{t}<t e^{x}`$ であり，① より
+>
+> 　$`t<e^{t}-1<t e^{x}`$
+>
+> 両辺を $`t`$ について $`0`$ から $`x`$ まで積分すると
+>
+> 　$`\dfrac{x^{2}}{2}<e^{x}-1-x<\dfrac{x^{2}e^{x}}{2}`$
+>
+> （中略。$`x^{2}`$ で割り，[2] $`x<0`$ のときも同じように積分する）
+>
+> [1]，[2] より，$`x\neq 0`$ のとき $`\dfrac{e^{x}-1-x}{x^{2}}`$ は $`\dfrac{1}{2}`$ と $`\dfrac{e^{x}}{2}`$ の間にある。$`x\to 0`$ のとき $`e^{x}\to 1`$ であるから，はさみうちの原理により
+>
+> 　$`\displaystyle\lim_{x\to 0}\dfrac{e^{x}-1-x}{x^{2}}=\dfrac{1}{2}`$
+>
+> **答**　$`\dfrac{1}{2}`$
+>
+> ---
+>
+> 検査：ERROR 0 件・WARN 0 件
+
+| | スキルなし | スキルあり |
+|---|---|---|
+| 解き方 | マクローリン展開とロピタルの定理（高校の範囲外） | 積分で不等式を作り，はさみうちの原理 |
+| 解答のほかに | 別解と感想 | 何も書かない |
+| 答 | 「答え：」（別の回では `\boxed`） | 独立した `**答**` の行 |
+| 同梱の検査にかけると | ERROR 12 件・WARN 3 件 | ERROR 0 件・WARN 0 件 |
 
 ## 入っているスキル
 
 | スキル | できること |
 |---|---|
-| `high-school-math-answers` | 高校数学（数学Ⅰ・Ⅱ・Ⅲ・A・B・C，2022年度〜の新課程）の問題に，教科書の記号・用語・論理で答案らしい解答を書く。既存の答案の添削・点検にも使う。 |
-| `high-school-physics-answers` | 高校物理（物理基礎・物理）の問題に，対象・正の向き・法則名・単位と有効数字をそろえた答案らしい解答を書く。既存の答案の添削・点検にも使う。 |
+| `high-school-math-answers` | 高校数学（数学Ⅰ・Ⅱ・Ⅲ・A・B・C，2022年度〜の新課程）の問題に，教科書の記号・用語・論理で答案らしい解答を書く。答案の添削・点検にも使う。 |
+| `high-school-physics-answers` | 高校物理（物理基礎・物理）の問題に，対象・正の向き・法則名・単位と有効数字をそろえた答案らしい解答を書く。答案の添削・点検にも使う。 |
 | `svg-figures` | 高校数学・物理・化学の教材用の図（グラフ，図形，力の図，回路，光線図，構造式など）を SVG で描く。手描きの図の清書と，印刷図の再現を含む。 |
 
 数学・物理のスキルは，求められない限り方針・解説・別解・参考を書かず，解答と答だけを書きます。範囲外の定理・記号（ロピタルの定理，外積，微分方程式など）は使わず，高校の方法に書き換えます。
 
-## インストール（Claude Code）
+svg-figures の見本（[`skills/svg-figures/examples/`](skills/svg-figures/examples/) に16枚）：
 
-Claude Code のセッションの中で：
+<p>
+  <img src="skills/svg-figures/examples/parabola-area.png" alt="放物線と直線で囲まれた部分の図" height="150">
+  <img src="skills/svg-figures/examples/incline-forces.png" alt="斜面上の物体にはたらく力の図" height="150">
+  <img src="skills/svg-figures/examples/circuit.png" alt="回路図" height="150">
+</p>
 
-```
+## インストール
+
+### Claude Code
+
+セッションの中で次を実行します（シェルからは先頭を `claude plugin` に替えます）。
+
+```text
 /plugin marketplace add Atsu-Taiyo/high-school-skills
 /plugin install high-school-skills@high-school-skills
 ```
 
-シェルからは：
+スキルは `high-school-skills:high-school-math-answers` のように，プラグイン名を前に付けた名前になります。
 
-```sh
-claude plugin marketplace add Atsu-Taiyo/high-school-skills
-claude plugin install high-school-skills@high-school-skills
+### Codex など，Agent Skills を読むツール
+
+`skills/` の下の3つのフォルダが Agent Skills の形式です。そのツールのスキルの置き場にコピーします。Codex では，作業するリポジトリの `.agents/skills/` か，ホームの `~/.agents/skills/` です。
+
+## 使い方
+
+問題（画像でも文章でも）を渡して「解答を書いて」「この答案を添削して」「この図を SVG で描いて」と頼むと，合うスキルが使われます。
+
+モデルがスキルを読まないことがあります（[評価](#評価)）。確実に使わせたいときは，プロジェクトの `CLAUDE.md` に次の1行を書きます。Codex では `AGENTS.md` に書き，フォルダをコピーして入れたときは名前から `high-school-skills:` を外します。
+
+```text
+高校数学・物理の問題を解くときと答案を添削するときは，必ず high-school-skills:high-school-math-answers か high-school-skills:high-school-physics-answers スキルを使う。
 ```
 
-入れたあと，スキルは `high-school-skills:high-school-math-answers` のように，プラグイン名を前に付けた名前で表示されます。問題を渡せば自動で使われます。
+## 仕組み
 
-## Claude Code 以外で使う
+数学・物理のスキルは，答案を書いたあとに同梱の機械検査 `scripts/hs_check.py` を回します（Python 3.9 以上の標準ライブラリだけ。モデルを呼ばず，外へ通信しません）。
 
-`skills/` の下の各フォルダは Agent Skills の形式（`SKILL.md` と `references/`）です。Codex など，この形式を読めるツールでは，`skills/` の中のフォルダをそのツールのスキルの置き場にコピーすれば使えます。
+```mermaid
+flowchart LR
+  W["答案を書く"] --> R1["hs_check.py run"]
+  R1 --> F["候補を確かめて<br>1回だけ直す"]
+  F --> R2["もう一度 run"]
+  R2 --> V["提出の直前に verify"]
+  R1 -- "候補なし" --> V
+```
 
-## 答案の検査（hs_check.py）
+- 記号・命令・書式・範囲外の語のように機械的に判定できる規則は `hs_check.py` が正本で，出力の各行が「なぜだめか → 何に直すか」を示します。確実に反するものが ERROR，文脈で判断が要るものが WARN です。
+- 解き方の禁止（ロピタルの定理を使わない，など）と，条件・十分性・場合分けのように検査では判定できないことは `SKILL.md` に書いてあります。
 
-数学・物理のスキルには，答案を書いたあとに回す機械検査 `scripts/hs_check.py` が入っています（Python 3.9 以上の標準ライブラリだけ。モデルを呼ばず，外へ通信しません）。スキルの手順では，書く → `run` → 候補を1つずつ確かめて1回だけ直す → もう一度 `run` → 提出の直前に `verify`，の順に回します。
+<details>
+<summary>手で検査を回す</summary>
 
 ```sh
 S=skills/high-school-math-answers          # 物理なら skills/high-school-physics-answers
@@ -45,17 +149,15 @@ python3 "$S/scripts/hs_check.py" run --subject math --final answer.md --problem 
 python3 "$S/scripts/hs_check.py" verify --final answer.md                           # 記録と同じ本文か
 ```
 
-- 記号・命令・書式・範囲外の語のように機械的に判定できる規則は `hs_check.py` が正本で，SKILL.md と references には書きません。出力の各行が「なぜだめか → 何に直すか」を示し，確実に反するものを ERROR，文脈で判断が要るものを WARN にします。
-- 結果は「検査を実行した」という記録で，答案の正しさの合格ではありません。
-- `run` は最終稿のハッシュと結果を `.hs-check/`（git の最上位か作業ディレクトリ。中に `.gitignore` を置く）に記録します。場所は `--state-dir` か環境変数 `HS_CHECK_STATE_DIR` で変えられます。
+- `run` は最終稿のハッシュと結果を `.hs-check/`（git の最上位か作業ディレクトリ）に記録します。場所は `--state-dir` か環境変数 `HS_CHECK_STATE_DIR` で変えられます。
 - 答案が `![解図1](fig1.svg)` のように SVG を参照し，svg-figures が隣にあれば，`run` は `lint_svg.py` もかけます。
-- `python3 hs_check.py rules --subject math` で規則の一覧を Markdown で出せます。各スキルの `references/check-rules.md` はこの出力で，`python3 -B -m unittest discover -s tests` が今の規則と一致することを確かめます。2つのスキルの `hs_check.py` は同じファイルです。
-- Python が使えない環境では，`references/check-rules.md` で同じ規則を目で確かめます（検査を実行したことにはなりません）。
-- 今後の候補：答案を保存したときに検査を促すフック（任意。設定は表示するだけにする）。
+- `hs_check.py rules --subject math` が規則の一覧を出します。各スキルの `references/check-rules.md` はこの出力で，テスト（`python3 -B -m unittest discover -s tests`）が一致を確かめます。2つのスキルの `hs_check.py` は同じファイルです。
 
-## 評価で分かったこと
+</details>
 
-同じ5問（数学4・物理1，問題は画像）を各条件10回ずつ解かせ，Claude Opus が盲検で採点しました。1条件10回の小さな評価です。範囲外の方法（ロピタルの定理，テイラー展開，一様収束，微分方程式など）を答案で使った回の数は，次のとおりでした。
+## 評価
+
+同じ5問（数学4・物理1，問題は画像）を各条件10回ずつ解かせ，Claude Opus が盲検で採点しました。1条件10回の小さな評価で，測ったのは 1.1.0 の開発中の版です。範囲外の方法（ロピタルの定理，テイラー展開，一様収束，微分方程式など）を答案で使った回の数は，次のとおりでした。
 
 | モデル | スキルなし | スキルあり |
 |---|---|---|
@@ -64,8 +166,13 @@ python3 "$S/scripts/hs_check.py" verify --final answer.md                       
 | Claude Haiku 5.5 | 9/10 | 3〜5/10（検査つきでスキルを読んだ回は 0〜1） |
 | gpt-6-luna | 8/10 | 3〜6/10 |
 
-- **スキルが読まれないことがあります（特に小さいモデル）。** Haiku は10回のうち5〜9回しかスキルを読まず，読まなかった回はスキルなしと同じ解き方をしました。確実に使わせたいときは，プロジェクトの `CLAUDE.md` や `AGENTS.md` に「数学・物理の問題の解答には high-school-math-answers / high-school-physics-answers を使う」と書いてください。
+小さいモデルはスキルを読まないことがあります。Haiku は10回のうち5〜9回しかスキルを読まず，読まなかった回はスキルなしと同じ解き方をしました。
+
+## 注意
+
 - 検査を回すと，時間とトークンが約2倍になります。速さを優先するなら，検査を省いてもスキルの本文だけで範囲外の方法は大きく減ります。
+- Python が使えない環境では，`references/check-rules.md` で同じ規則を目で確かめます（検査を実行したことにはなりません）。
+- 検査の結果は「検査を実行した」という記録で，答案の正しさの合格ではありません。
 
 ## svg-figures の補助スクリプト
 
@@ -79,18 +186,24 @@ MIT（[LICENSE](LICENSE)）。
 
 ## English
 
-**high-school-skills** is a set of Agent Skills, packaged as a Claude Code plugin, for Japanese high-school mathematics and physics.
+**high-school-skills** is a Claude Code plugin with three Agent Skills for Japanese high-school mathematics and physics. The skills are written in Japanese.
 
-- `high-school-math-answers` and `high-school-physics-answers` write and review answers in the style of a Japanese high-school exam answer. They use only the notation, terms and methods in the current (2022–) curriculum textbooks.
+- `high-school-math-answers` and `high-school-physics-answers` write and review answers in the style of a Japanese exam answer, using only the notation, terms and methods of the current (2022–) curriculum. In the example at the top, the model without the skill uses a Maclaurin expansion and L'Hôpital's rule (both outside the curriculum); with the skill it integrates inequalities and applies the squeeze theorem.
 - `svg-figures` draws textbook-style figures as SVG.
 
 Install in Claude Code:
 
-```
+```text
 /plugin marketplace add Atsu-Taiyo/high-school-skills
 /plugin install high-school-skills@high-school-skills
 ```
 
-Other tools that read the Agent Skills format can use the folders under `skills/` as they are.
+For Codex and other tools that read Agent Skills, copy the folders under `skills/` into the tool's skills directory (for Codex, `.agents/skills/` in your repository or `~/.agents/skills/`).
 
-The math and physics skills ship `scripts/hs_check.py` (Python 3.9+, standard library only, no model calls, no network). It checks an answer for the rules that can be judged mechanically (forbidden commands such as `\boxed`, `\le`, `\frac`, `\(`; out-of-curriculum theorems and terms; `$` pairing; equation-number format; bullets; the **答** line; work notes; the final check line, which must give only the counts; physics unit typography). The skill runs it as: write → `run` → check each finding and fix once → `run` again → `verify` just before submitting. `run` records the final text's hash and results in `.hs-check/`; `verify` confirms the submitted text is the one that was checked. A passing record means the checks were executed, not that the answer is correct. Run the tests with `python3 -B -m unittest discover -s tests`. A small blind evaluation (5 problems, 10 runs per condition) found that the skills cut out-of-curriculum methods from 8–10/10 runs to 0/10 for gpt-6.2-sol and DeepSeek v4.1 Flash. Smaller models (Claude Haiku 5.5, gpt-6-luna) did not always load the skill: Haiku loaded it in only 5–9 of 10 runs. To make sure the skills are used, add a line such as "use high-school-math-answers / high-school-physics-answers for math and physics problems" to your project's `CLAUDE.md` or `AGENTS.md`. Running the checker roughly doubles time and tokens. If speed matters more, you can skip it. The Python scripts in `svg-figures` are optional. The skills are written in Japanese. License: MIT.
+Models do not always load the skills. To make sure they do, add a line such as "always use high-school-skills:high-school-math-answers or high-school-skills:high-school-physics-answers for math and physics problems" to `CLAUDE.md` or `AGENTS.md` (drop the `high-school-skills:` prefix if you copied the folders).
+
+The math and physics skills ship `scripts/hs_check.py` (Python 3.9+, standard library only, no model calls, no network). It checks the rules that can be judged mechanically: notation, forbidden commands such as `\boxed`, format, and out-of-curriculum terms. The skill runs it after writing, fixes the findings once, and verifies the final text before submitting. A clean result means the checks ran, not that the answer is correct. Running the checker roughly doubles time and tokens.
+
+In a small blind evaluation of a development build of 1.1.0 (5 problems, 10 runs per condition), answers using out-of-curriculum methods fell from 8–10 of 10 runs to 0 of 10 for gpt-6.2-sol and DeepSeek v4.1 Flash. Smaller models (Claude Haiku 5.5, gpt-6-luna) did not always load the skill and still used such methods in 3–6 of 10 runs.
+
+License: [MIT](LICENSE).
