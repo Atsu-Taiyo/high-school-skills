@@ -230,6 +230,72 @@ class TestMath(unittest.TestCase):
         self.assertNotIn("dollar-unclosed", ids(answer("価格は \\$5 で，$x=1$ である。")))
 
 
+class TestAligned(unittest.TestCase):
+    """整列の検査は式の真偽を決めず，直す位置を示す。"""
+
+    def findings(self, body, subject="math"):
+        return [f for f in hs.lint_text(answer(body), subject) if f["id"].startswith("aligned-")]
+
+    def test_points_to_the_actual_relation_and_the_logical_row(self):
+        src = r"""$$\begin{aligned}
+f(x)&=x^{2}-4x+5\\
+    =(x-2)^{2}+1\\
+    =&1+(x-2)^{2}
+\end{aligned}$$"""
+        missing, moved = self.findings(src)
+        self.assertEqual((missing["id"], missing["level"], missing["line"]), ("aligned-anchor", "ERROR", 5))
+        self.assertEqual((moved["id"], moved["level"], moved["line"]), ("aligned-anchor", "ERROR", 6))
+        self.assertIn("2行目", missing["message"])
+        self.assertIn("3行目", moved["message"])
+        self.assertIn(" → ", moved["message"])
+        self.assertIn("&=", missing["message"])
+        self.assertIn("=(x-2)", missing["excerpt"])
+        self.assertIn("=&1", moved["excerpt"])
+        same_line = self.findings(r"$$\begin{aligned}A&=B\\=C\\=D\end{aligned}$$")
+        self.assertEqual([f["line"] for f in same_line], [3, 3])
+        self.assertIn("3行目", same_line[1]["message"])
+
+    def test_unpaired_and_unanchored_environments(self):
+        for tex in [r"\begin{aligned}a&=b", r"a&=b\end{aligned}"]:
+            hit, = self.findings("$$" + tex + "$$")
+            self.assertEqual((hit["id"], hit["level"]), ("aligned-pair", "ERROR"))
+        hit, = self.findings(r"$$\begin{aligned}f(1)=1\\g(2)=4\end{aligned}$$")
+        self.assertEqual((hit["id"], hit["level"]), ("aligned-guide", "WARN"))
+        self.assertIn(" → ", hit["message"])
+        self.assertIn("&", hit["message"])
+
+    def test_handles_inequalities_and_excludes_unrelated_math(self):
+        for sign in ("<", ">", r"\geqq", r"\leqq", r"\neq"):
+            src = r"$$\begin{aligned}u&=v\\[2pt] " + sign + r" w\end{aligned}$$"
+            hit, = self.findings(src)
+            self.assertEqual(hit["id"], "aligned-anchor")
+            self.assertIn("&" + sign, hit["message"])
+            self.assertEqual(self.findings(src, "physics"), [])
+        self.assertEqual(self.findings(r"$$\begin{cases}x+y=3\\x-y=1\end{cases}$$"), [])
+        self.assertEqual(self.findings(r"例：`$$\begin{aligned}a&=b\\=c\end{aligned}$$`"), [])
+
+    def test_respects_left_alignment_continuations_nested_content_and_independent_pairs(self):
+        for body in [
+            r"a&=b\\&=c", r"a&=b\\&\quad{}+c", r"a&=b\\&\geqq c",
+            r"f(0)&=3\\f(2)&=7-4a", r"&x=1\\&y=2", r"a&=b&&c&=d\\e=f",
+            r"x&=\begin{cases}1&(a=0)\\0&(a>0)\end{cases}\\y&=2",
+            r"u&=v\\w_{i=1}\\\text{A\&B=C}", r"a&=b\\\sum_{k=1}^n k",
+            r"a&=b\\[2pt]&=c\\", r"p&=q\\&=r \quad (x=1)",
+            r"a&=b\\&=c\end{aligned}+\begin{aligned}x&=y\\&=z",
+        ]:
+            with self.subTest(body=body):
+                self.assertEqual(self.findings(r"$$\begin{aligned}" + body + r"\end{aligned}$$"), [])
+
+    def test_published_models_run_cleanly(self):
+        path = os.path.join(SKILLS, "high-school-math-answers", "references", "answer-style.md")
+        with open(path, encoding="utf-8") as handle:
+            section = handle.read().split("### 複数行の式", 1)[1].split("\n## ", 1)[0]
+        examples = re.findall(r"\$\$(.*?)\$\$", section, re.S)
+        self.assertEqual(len(examples), 6)
+        for example in examples:
+            self.assertEqual(hs.lint_text(answer("$$" + example + "$$"), "math"), [], example)
+
+
 class TestForm(unittest.TestCase):
     def test_answer_line(self):
         self.assertIn("answer-missing", ids("**解答**\n\n$x=2$ である。\n"))
@@ -426,6 +492,8 @@ class TestRulesAreTheSource(unittest.TestCase):
     # 書いた後に記号・言い回しの差し替えだけで直せる規則は hs_check.py だけに書く。
     # 規則ごとに，SKILL.md・references で同じ禁止を書き直したときに現れる語を持たせる。
     DOUBLE = {
+        "aligned-anchor": r"関係記号の手前に整列点を置く", "aligned-pair": r"aligned の開始と終了が対応",
+        "aligned-guide": r"整列点が1つもない",
         "boxed": r"\\boxed", "ineq": r"\\(?:le|ge|leq|geq)(?![A-Za-z])|[≤≥]|≦\s*≧", "implies": r"\\implies",
         "iff": r"本当に同値|同値の(?:とき|ところ)だけ", "forall-exists": r"\\forall|\\exists|[∀∃]",
         "prod": r"\\prod|総乗", "binom": r"\\binom", "mathbb": r"\\mathbb|白抜き|数の集合は記号",
@@ -634,6 +702,23 @@ class TestRunVerify(unittest.TestCase):
         self.assertEqual(code, 1)
         code, _ = self.cli("lint", "--subject", "math", "-", stdin=GOOD_MATH)
         self.assertEqual(code, 0)
+
+    def test_alignment_diagnostic_fix_and_warning_exit_status(self):
+        bad = answer(r"$$\begin{aligned}A&=B\\=C\end{aligned}$$")
+        code, out = self.cli("lint", "--subject", "math", "-", stdin=bad)
+        self.assertEqual(code, 1, out)
+        self.assertIn("3行 [aligned-anchor] 式の2行目", out)
+        self.assertIn(" → ", out)
+        self.assertIn("この行は &=", out)
+        fixed = bad.replace("=C", "&=C")
+        code, out = self.cli("lint", "--subject", "math", "-", stdin=fixed)
+        self.assertEqual(code, 0, out)
+        self.assertIn("ERROR 0 件・WARN 0 件", out)
+        plain = fixed.replace("&", "")
+        code, out = self.cli("lint", "--subject", "math", "-", stdin=plain)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN 1 件", out)
+        self.assertIn("[aligned-guide]", out)
 
     def test_figures(self):
         svg = os.path.join(SKILLS, "svg-figures", "examples", "pulley.svg")

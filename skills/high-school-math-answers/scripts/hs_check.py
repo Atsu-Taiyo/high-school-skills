@@ -155,6 +155,12 @@ RULES = [
 
 # 数式の中だけを見る検査（コードの中は見ない）。id: (水準, 科目, なぜだめか, 何に直すか)
 MATH_RULES = {
+    "aligned-pair": ("ERROR", MATH, "aligned の開始と終了が対応せず，式が描けない",
+        r"同じ数式の中で \begin{aligned} と \end{aligned} を対にする"),
+    "aligned-anchor": ("ERROR", MATH, "整列点が関係記号の直前にないため，ほかの行と記号の列がずれる",
+        r"関係記号の手前に整列点を置く（=B や =&B は &=B）。式や不等号の向きは変えない"),
+    "aligned-guide": ("WARN", MATH, "複数の関係式に整列点が1つもないため，右端でそろう",
+        r"関係記号でそろえるなら a&=b と &=c の2行，左端でそろえるなら &x=1 と &y=2 の2行。独立した式の左辺は残す"),
     "frac": ("ERROR", BOTH, "\\frac は文中で小さく組まれ，教科書の分数の大きさと違う",
         "分数は \\dfrac（\\frac は指数・添字の中だけ）"),
     "circled-in-math": ("ERROR", BOTH, "丸数字は KaTeX のフォントに無く，数式の中では警告が出て位置がずれる",
@@ -680,6 +686,82 @@ def _offset_in_math(doc, off):
     return any(s <= off < e for s, e, _k, _b in doc.segments)
 
 
+# 制御語，エスケープした1文字，行送りを先に読む。例えば \& は整列点ではない。
+_ALIGN_TOKEN = re.compile(
+    r"\\(begin|end)\s*\{([A-Za-z]+\*?)\}|\\\\(?:\[[^\[\]\n]*\])?|\\[A-Za-z]+|\\.|%[^\n]*|[{}&=<>]"
+)
+_ALIGN_RELATIONS = {"=", "<", ">", r"\leqq", r"\geqq", r"\neq"}
+
+
+def _check_aligned(doc, body, off):
+    """aligned の直下だけで行と整列点を拾う。分数・添字・cases の中の記号は別の式。"""
+    stack = []
+    braces = 0
+    for token in _ALIGN_TOKEN.finditer(body):
+        value = token.group()
+        if value == "{":
+            braces += 1
+        elif value == "}":
+            braces = max(0, braces - 1)
+        if braces:
+            continue
+        kind, name = token.groups()
+        if kind == "begin":
+            if not stack and name == "aligned":
+                rows, start, markers, relations = [], token.end(), [], []
+            stack.append((name, token.start()))
+        elif kind == "end":
+            if not stack or stack[-1][0] != name:
+                if name == "aligned":
+                    doc.add("aligned-pair", doc.line_of(off + token.start()), value, MATH_RULES)
+                continue
+            stack.pop()
+            if not stack and name == "aligned":
+                rows.append((start, token.start(), markers, relations))
+                _check_aligned_rows(doc, body, off, rows)
+        elif len(stack) == 1 and stack[0][0] == "aligned":
+            if value.startswith(r"\\"):
+                rows.append((start, token.start(), markers, relations))
+                start, markers, relations = token.end(), [], []
+            elif value == "&":
+                markers.append(token.start())
+            elif value in _ALIGN_RELATIONS:
+                relations.append(token)
+    for name, pos in stack:
+        if name == "aligned":
+            doc.add("aligned-pair", doc.line_of(off + pos), body[pos:pos + 24], MATH_RULES)
+
+
+def _check_aligned_rows(doc, body, off, rows):
+    """1組の関係式だけが対象。複数列，左寄せ，演算子からの継続行を誤ってそろえない。"""
+    if any(len(markers) > 1 for _, _, markers, _ in rows):
+        return
+    anchored, misplaced = False, []
+    for number, (start, end, markers, relations) in enumerate(rows, 1):
+        if not relations:
+            continue
+        if markers:
+            marker = markers[0]
+            right = marker + 1
+            while right < end and body[right].isspace():
+                right += 1
+            if any(op.start() == right for op in relations):
+                anchored = True
+                continue
+            if len(relations) != 1 or relations[0].end() > marker or body[relations[0].end():marker].strip():
+                continue
+        if len(relations) == 1:
+            misplaced.append((number, start, end, relations[0]))
+    if anchored:
+        _, _, why, fix = MATH_RULES["aligned-anchor"]
+        for number, start, end, op in misplaced:
+            note = "式の{}行目：{}（この行は &{}）".format(number, message(why, fix), op.group())
+            doc.add("aligned-anchor", doc.line_of(off + op.start()), body[start:end], MATH_RULES, note=note)
+    elif len(misplaced) >= 2 and not any(markers for _, _, markers, _ in rows):
+        _, start, end, op = misplaced[0]
+        doc.add("aligned-guide", doc.line_of(off + op.start()), body[start:end], MATH_RULES)
+
+
 def _check_math(doc, subj):
     seen = set()
 
@@ -694,6 +776,8 @@ def _check_math(doc, subj):
 
     for s, _e, kind, body in doc.segments:
         off = s + (1 if kind == "inline" else 2)
+        if subj == "math" and "aligned" in body:
+            _check_aligned(doc, body, off)
         for m in re.finditer(r"\\frac(?![A-Za-z])", body):
             if not _in_script(body, m.start()):
                 add("frac", doc.line_of(off + m.start()), body[m.start():m.start() + 30])
