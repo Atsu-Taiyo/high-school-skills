@@ -59,6 +59,9 @@ Python が使えず検査を実行できないときは，この一覧で答案�
 
 | 水準 | 検査 | なぜだめか → 何に直すか |
 |---|---|---|
+| ERROR | geometry-label | 図形の点名と数式の変数を字体で区別できない → 点名を表す文字だけを立体にする（点 P(x,y) → \mathrm{P}(x,y)，辺 AB → \mathrm{AB}，\overrightarrow{AB} → \overrightarrow{\mathrm{AB}}）。座標・添字は外に出す |
+| ERROR | geometry-quantity | 量を表す文字や式まで点名と同じ立体になっている → 量を置いた文字の立体指定を外す（半径 \mathrm{R} → R，\mathrm{AB}=\mathrm{r} → \mathrm{AB}=r）。座標・ベクトル・関数も式のままにし，端点の名前は残す |
+| ERROR | display-punctuation | 独立した式の末尾に文の句読点が付いている → 式末の句読点だけを外す（x=2。 → x=2）。複数行では最終行を見て，途中の区切り・小数点・式番号・地の文は残す |
 | ERROR | aligned-pair | aligned の開始と終了が対応せず，式が描けない → 同じ数式の中で \begin{aligned} と \end{aligned} を対にする |
 | ERROR | aligned-anchor | 整列点が関係記号の直前にないため，ほかの行と記号の列がずれる → 関係記号の手前に整列点を置く（=B や =&B は &=B）。式や不等号の向きは変えない |
 | WARN | aligned-guide | 複数の関係式に整列点が1つもないため，右端でそろう → 関係記号でそろえるなら a&=b と &=c の2行，左端でそろえるなら &x=1 と &y=2 の2行。独立した式の左辺は残す |
