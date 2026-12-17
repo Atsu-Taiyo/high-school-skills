@@ -771,17 +771,20 @@ def _check_aligned_rows(doc, body, off, rows):
 # 文字の形だけでは R は点とも半径とも，AB は線分とも積とも読める。
 # 直前の語・図形記号・端点で表した長さとの等式が根拠になる場合に限る。
 _NAME_CONTEXTS = [
-    (re.compile(r"(?:交点|中点|頂点|動点|原点|接点|焦点|端点|始点|終点|中心|(?<![一-龯])点)$"), 1),
+    (re.compile(r"(?:交点|中点|頂点|動点|原点|接点|焦点|端点|始点|終点|内心|外心|重心|垂心|傍心|(?<![一-龯])点)$"), 1),
+    # 区間や階級にも「中心」がある。前に図形が明示されない場合は自動判定しない。
+    (re.compile(r"(?:円|円周|円板|球|球面|図形|角形|方形|双曲線|回転|対称)の中心$"), 1),
     (re.compile(r"(?:線分|直線|半直線|底辺|斜辺|対辺|(?<![一-龯])辺)$"), 2),
     (re.compile(r"(?:三角形|角)$"), 3),
     (re.compile(r"四角形$"), 4),
 ]
+_NAMING = re.compile(r"[ \t　]*(?:と(?:お[くきい]|置[くきい]|す[るれ]|し|名付け|呼[ぶび]|定め)|で表[すし])")
 _MARKED_NAME = re.compile(
     r"\\(?:triangle(?![A-Za-z])\s*\{?\s*[A-Z]{3}(?![A-Za-z])"
     r"|angle(?![A-Za-z])\s*\{?\s*(?:[A-Z]{3}|[A-Z])(?![A-Za-z])"
     r"|(?:overrightarrow|vec)\s*\{\s*(?:[A-Z](?:_(?:\{[^{}]+\}|[A-Za-z0-9]))?'*\s*){2}\})"
 )
-_LENGTH_CONTEXT = re.compile(r"(?:半径|直径|長さ)(?:を|は|が)?$")
+_QUANTITY_CONTEXT = re.compile(r"(?:半径|直径|長さ|距離|高さ|面積|体積)(?:を|は|が)?$")
 _SCALAR = r"\\mathrm(?![A-Za-z])\s*(?:\{\s*[A-Za-z]'*\s*\}|[A-Za-z])'*"
 _SEGMENT = r"\\mathrm\s*\{\s*[A-Z]{2}\s*\}"
 _LENGTH_DEFINITION = re.compile(
@@ -795,11 +798,13 @@ _ROMAN_EXPRESSION = re.compile(
 )
 
 
-def _check_geometry(doc, before, body, off):
+def _check_geometry(doc, before, body, off, end):
     expr = body.strip()
+    # 「点を P とする」と「点を X だけ移す」を区別する。
+    name_before = before[:-1].rstrip() if before.endswith("を") and _NAMING.match(doc.clean, end) else before
     first = off + len(body) - len(body.lstrip())
     for context, size in _NAME_CONTEXTS:
-        if not context.search(before):
+        if not context.search(name_before):
             continue
         name = r"[A-Z]{%d}" % size
         if re.match(r"(?:" + name + r"(?![A-Za-z])|\\(?:mathit|text)\s*\{\s*" + name + r"\s*\})", expr):
@@ -810,15 +815,16 @@ def _check_geometry(doc, before, body, off):
     for match in _ROMAN_EXPRESSION.finditer(body):
         doc.add("geometry-quantity", doc.line_of(off + match.start()), match.group(), MATH_RULES)
     expr = expr.rstrip("。、．，.,").rstrip()
-    if (_LENGTH_CONTEXT.search(before) and re.fullmatch(_SCALAR, expr)) or _LENGTH_DEFINITION.fullmatch(expr):
+    if (_QUANTITY_CONTEXT.search(before) and re.fullmatch(_SCALAR, expr)) or _LENGTH_DEFINITION.fullmatch(expr):
         doc.add("geometry-quantity", doc.line_of(first), expr, MATH_RULES)
 
 
 _PUNCT = r"[。、．，.,]"
 # 式番号と最後の改行・環境の終端は式そのものに含めない。途中の行には入らない。
 _DISPLAY_END = re.compile(
-    r"(?<![\\.…])" + _PUNCT + r"(?:\s*(?:\\(?:tag\*?|label)\s*\{[^{}]*\}"
-    r"|\\\\(?:\[[^\[\]\n]*\])?|\\end\s*\{(?:align(?:ed|\*?)|cases)\}|\\q?quad|\\;|\\blacksquare|■))*\s*$"
+    r"(?<![\\.…])" + _PUNCT + r"(?:\s*(?:\\(?:tag\*?|label)\s*\{(?:[^{}]|\{[^{}]*\})*\}"
+    r"|\\\\(?:\[[^\[\]\n]*\])?|\\end\s*\{(?:align(?:ed|\*?)|cases)\}"
+    r"|\\(?:q?quad|enspace|thinspace|negthinspace|[,;:! ]|blacksquare)|■))*\s*$"
 )
 _INVISIBLE_DELIMITER = re.compile(r"\\(?:left|right|middle|[bB]igg?[lrm]?)\s*$")
 _SUBQUESTION = re.compile(r"(?:\(\d+\)|（\d+）|\[\d+\])?")
@@ -869,7 +875,7 @@ def _check_math(doc, subj):
             if "%" in body:
                 comments = [m.span() for m in _ALIGN_TOKEN.finditer(body) if m.group().startswith("%")]
                 visible = _mask_ranges(body, comments)
-            _check_geometry(doc, before, visible, off)
+            _check_geometry(doc, before, visible, off, end)
             _check_display_end(doc, before if previous_end <= start else None, visible, off, end, kind)
             previous_end = end
         for m in re.finditer(r"\\frac(?![A-Za-z])", body):

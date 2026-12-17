@@ -315,12 +315,21 @@ class TestGeometryAndPunctuation(unittest.TestCase):
                     r"$\triangle ABC$", r"$\angle XYZ=90^{\circ}$", r"$\overrightarrow{AB}=\vec{a}$"]:
             with self.subTest(src=src):
                 self.check(src, ["geometry-label"])
+        for src in [r"交点を $P(x,y)$ とする。", r"線分を $AB$ で表す。", r"円の中心を $O$ とおく。", r"球の中心 $U$"]:
+            self.check(src, ["geometry-label"])
+        self.check(r"内心 $I$，重心 $G$，外心 $O$，垂心 $H$", ["geometry-label"] * 4)
+        self.check(r"点を $X$ だけ移す。")
+        self.check(r"中点を $2$ つとる。")
+        self.check(r"信頼区間の中心 $M$ は標本平均と等しい。")
+        self.check(r"階級の中心 $X$ を階級値とする。")
+        self.check(r"分布の中心を $C$ とし，左右の確率を比較する。")
         hit, = self.check("$$\n  \\angle ABC=60^{\\circ}\n$$", ["geometry-label"])
         self.assertEqual(hit["line"], 4)
         self.assertIn(r"\mathrm", hit["message"])
 
     def test_explicit_quantities_and_unchanged_endpoints(self):
         for src in [r"半径 $\mathrm{R}$", r"内接円の半径を $\mathrm{r}$ とおく。",
+                    r"距離を $\mathrm{r}$ とする。", r"面積を $\mathrm{S}$ とする。",
                     r"辺の長さを $\mathrm{a}$ とする。", r"辺 $\mathrm{BC}$ の長さを $\mathrm{x}$ とおく。",
                     r"$\mathrm{AB}=\mathrm{r}$", r"$\mathrm{a}=\mathrm{BC}$"]:
             with self.subTest(src=src):
@@ -345,6 +354,9 @@ class TestGeometryAndPunctuation(unittest.TestCase):
         body = example.split("\n\n上の例では", 1)[0]
         self.assertIn(r"$$\mathrm{OP}=r$$", body)
         self.assertEqual(hs.lint_text(answer(body), "math"), [])
+        wrong = body.replace(r"\mathrm{O}", "O").replace(r"\mathrm{P}", "P")
+        wrong = wrong.replace("$r$", r"$\mathrm{r}$").replace("=r$$", "=r。$$")
+        self.check(wrong, ["geometry-label", "geometry-label", "geometry-quantity", "display-punctuation"])
 
     def test_scope_of_font_commands_and_point_indices(self):
         for src in [r"半径 $\mathrm R$", r"半径 $\mathrm{R}'$", r"点 $\mathrm{X(u,v)}$", r"$\mathrm{\vec{a}}$",
@@ -373,6 +385,13 @@ class TestGeometryAndPunctuation(unittest.TestCase):
                     r"$$x=1．\quad$$", "$$\nx=1. % 末尾\n$$", r"**答**　$x=1$。"]:
             with self.subTest(src=src):
                 self.check(src, ["display-punctuation"])
+
+    def test_spacing_and_nested_label_are_not_sentence_marks(self):
+        for tail in [r"\,", r"\!", r"\;", r"\:", r"\quad", r"\tag{\mathrm{A}}", r"\,\tag*{(1)}"]:
+            with self.subTest(tail=tail):
+                self.check("$$x=1。" + tail + "$$", ["display-punctuation"])
+                self.check("$$x=1" + tail + "$$")
+                self.check(r"$$\left|x\right." + tail + "$$")
 
     def test_only_last_aligned_row_and_real_source_line(self):
         for end in (r"", r"\\", r"\\[2pt]"):
