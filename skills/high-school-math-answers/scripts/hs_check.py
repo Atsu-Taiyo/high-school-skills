@@ -155,6 +155,12 @@ RULES = [
 
 # 数式の中だけを見る検査（コードの中は見ない）。id: (水準, 科目, なぜだめか, 何に直すか)
 MATH_RULES = {
+    "geometry-label": ("ERROR", MATH, "図形の点名と数式の変数を字体で区別できない",
+        r"点名を表す文字だけを立体にする（点 P(x,y) → \mathrm{P}(x,y)，辺 AB → \mathrm{AB}，\overrightarrow{AB} → \overrightarrow{\mathrm{AB}}）。座標・添字は外に出す"),
+    "geometry-quantity": ("ERROR", MATH, "量を表す文字や式まで点名と同じ立体になっている",
+        r"量を置いた文字の立体指定を外す（半径 \mathrm{R} → R，\mathrm{AB}=\mathrm{r} → \mathrm{AB}=r）。座標・ベクトル・関数も式のままにし，端点の名前は残す"),
+    "display-punctuation": ("ERROR", MATH, "独立した式の末尾に文の句読点が付いている",
+        r"式末の句読点だけを外す（x=2。 → x=2）。複数行では最終行を見て，途中の区切り・小数点・式番号・地の文は残す"),
     "aligned-pair": ("ERROR", MATH, "aligned の開始と終了が対応せず，式が描けない",
         r"同じ数式の中で \begin{aligned} と \end{aligned} を対にする"),
     "aligned-anchor": ("ERROR", MATH, "整列点が関係記号の直前にないため，ほかの行と記号の列がずれる",
@@ -762,6 +768,82 @@ def _check_aligned_rows(doc, body, off, rows):
         doc.add("aligned-guide", doc.line_of(off + op.start()), body[start:end], MATH_RULES)
 
 
+# 文字の形だけでは R は点とも半径とも，AB は線分とも積とも読める。
+# 直前の語・図形記号・端点で表した長さとの等式が根拠になる場合に限る。
+_NAME_CONTEXTS = [
+    (re.compile(r"(?:交点|中点|頂点|動点|原点|接点|焦点|端点|始点|終点|中心|(?<![一-龯])点)$"), 1),
+    (re.compile(r"(?:線分|直線|半直線|底辺|斜辺|対辺|(?<![一-龯])辺)$"), 2),
+    (re.compile(r"(?:三角形|角)$"), 3),
+    (re.compile(r"四角形$"), 4),
+]
+_MARKED_NAME = re.compile(
+    r"\\(?:triangle(?![A-Za-z])\s*\{?\s*[A-Z]{3}(?![A-Za-z])"
+    r"|angle(?![A-Za-z])\s*\{?\s*(?:[A-Z]{3}|[A-Z])(?![A-Za-z])"
+    r"|(?:overrightarrow|vec)\s*\{\s*(?:[A-Z](?:_(?:\{[^{}]+\}|[A-Za-z0-9]))?'*\s*){2}\})"
+)
+_LENGTH_CONTEXT = re.compile(r"(?:半径|直径|長さ)(?:を|は|が)?$")
+_SCALAR = r"\\mathrm(?![A-Za-z])\s*(?:\{\s*[A-Za-z]'*\s*\}|[A-Za-z])'*"
+_SEGMENT = r"\\mathrm\s*\{\s*[A-Z]{2}\s*\}"
+_LENGTH_DEFINITION = re.compile(
+    # 数値の後の立体は単位の場合がある。係数つきは三角比の式に限定する。
+    _SEGMENT + r"\s*=\s*(?:" + _SCALAR + r"|(?:\d+\s*)?" + _SCALAR + r"\s*\\(?:sin|cos|tan)(?![A-Za-z]).*)"
+    r"|" + _SCALAR + r"\s*=\s*" + _SEGMENT
+)
+# 係数や座標を点名とまとめて一つの \mathrm に入れない。P や R 単体からは推測しない。
+_ROMAN_EXPRESSION = re.compile(
+    r"\\mathrm\s*\{\s*(?:[A-Z]\s*\([^{}()]*[a-z][^{}()]*\)|\\vec\s*\{\s*[a-z]\s*\}|[a-z]\s*=[^{}]+)\s*\}"
+)
+
+
+def _check_geometry(doc, before, body, off):
+    expr = body.strip()
+    first = off + len(body) - len(body.lstrip())
+    for context, size in _NAME_CONTEXTS:
+        if not context.search(before):
+            continue
+        name = r"[A-Z]{%d}" % size
+        if re.match(r"(?:" + name + r"(?![A-Za-z])|\\(?:mathit|text)\s*\{\s*" + name + r"\s*\})", expr):
+            doc.add("geometry-label", doc.line_of(first), expr, MATH_RULES)
+        break
+    for match in _MARKED_NAME.finditer(body):
+        doc.add("geometry-label", doc.line_of(off + match.start()), match.group(), MATH_RULES)
+    for match in _ROMAN_EXPRESSION.finditer(body):
+        doc.add("geometry-quantity", doc.line_of(off + match.start()), match.group(), MATH_RULES)
+    expr = expr.rstrip("。、．，.,").rstrip()
+    if (_LENGTH_CONTEXT.search(before) and re.fullmatch(_SCALAR, expr)) or _LENGTH_DEFINITION.fullmatch(expr):
+        doc.add("geometry-quantity", doc.line_of(first), expr, MATH_RULES)
+
+
+_PUNCT = r"[。、．，.,]"
+# 式番号と最後の改行・環境の終端は式そのものに含めない。途中の行には入らない。
+_DISPLAY_END = re.compile(
+    r"(?<![\\.…])" + _PUNCT + r"(?:\s*(?:\\(?:tag\*?|label)\s*\{[^{}]*\}"
+    r"|\\\\(?:\[[^\[\]\n]*\])?|\\end\s*\{(?:align(?:ed|\*?)|cases)\}|\\q?quad|\\;|\\blacksquare|■))*\s*$"
+)
+_INVISIBLE_DELIMITER = re.compile(r"\\(?:left|right|middle|[bB]igg?[lrm]?)\s*$")
+_SUBQUESTION = re.compile(r"(?:\(\d+\)|（\d+）|\[\d+\])?")
+_EQUATION_SUFFIX = re.compile(r"(?:" + _PUNCT + r"\s*)?(?:……" + EQNO + r")?(?:\s*" + _PUNCT + r")?")
+_PROOF_MARK = re.compile(r"(?:\$\s*(?:\\;\s*)?\\blacksquare\s*\$|■)$")
+
+
+def _check_display_end(doc, before, body, off, end, kind):
+    """独立した式か，答の式だけの行を調べる。文の途中にある $…$ の後は地の文。"""
+    standalone = False
+    if before is not None and _SUBQUESTION.fullmatch(ANSWER_RE.sub("", before).strip()):
+        line = doc.line_of(end)
+        after = doc.lines[line - 1][end - doc.starts[line - 1]:]
+        suffix = _PROOF_MARK.sub("", after.strip()).strip()
+        standalone = _EQUATION_SUFFIX.fullmatch(suffix)
+        if standalone and re.search(_PUNCT, suffix):
+            doc.add("display-punctuation", line, doc.lines[line - 1][-50:], MATH_RULES)
+    if not standalone and kind not in ("display", "bracket"):
+        return
+    match = _DISPLAY_END.search(body)
+    if match and not _INVISIBLE_DELIMITER.search(body[:match.start()]):
+        pos = match.start()
+        doc.add("display-punctuation", doc.line_of(off + pos), body[max(0, pos - 42):pos + 1], MATH_RULES)
+
+
 def _check_math(doc, subj):
     seen = set()
 
@@ -774,10 +856,22 @@ def _check_math(doc, subj):
             doc.findings.append({"level": level, "id": rid, "line": ln, "message": message(why, fix), "ref": None,
                                  "excerpt": _one_line(ex)})
 
-    for s, _e, kind, body in doc.segments:
+    previous_end = 0
+    for s, end, kind, body in doc.segments:
         off = s + (1 if kind == "inline" else 2)
-        if subj == "math" and "aligned" in body:
-            _check_aligned(doc, body, off)
+        if subj == "math":
+            if "aligned" in body:
+                _check_aligned(doc, body, off)
+            # 同じ行に先行する式があれば，その直後からの地の文だけを見る。
+            start = doc.starts[doc.line_of(s) - 1]
+            before = doc.clean[max(start, previous_end):s].rstrip()
+            visible = body
+            if "%" in body:
+                comments = [m.span() for m in _ALIGN_TOKEN.finditer(body) if m.group().startswith("%")]
+                visible = _mask_ranges(body, comments)
+            _check_geometry(doc, before, visible, off)
+            _check_display_end(doc, before if previous_end <= start else None, visible, off, end, kind)
+            previous_end = end
         for m in re.finditer(r"\\frac(?![A-Za-z])", body):
             if not _in_script(body, m.start()):
                 add("frac", doc.line_of(off + m.start()), body[m.start():m.start() + 30])

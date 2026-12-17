@@ -296,6 +296,103 @@ f(x)&=x^{2}-4x+5\\
             self.assertEqual(hs.lint_text(answer("$$" + example + "$$"), "math"), [], example)
 
 
+class TestGeometryAndPunctuation(unittest.TestCase):
+    """字体は文字の綴りでなく役割から判定。句読点は独立した式についてだけ調べる。"""
+
+    def check(self, src, expected=(), subject="math"):
+        found = [f for f in hs.lint_text(answer(src), subject)
+                 if f["id"] in ("geometry-label", "geometry-quantity", "display-punctuation")]
+        self.assertEqual([f["id"] for f in found], list(expected), src)
+        for f in found:
+            self.assertEqual(f["level"], "ERROR")
+            self.assertIn(" → ", f["message"])
+            self.assertTrue(f["excerpt"])
+        return found
+
+    def test_explicit_names_and_directed_segments(self):
+        for src in [r"点 $R$ をとる。", r"交点 $P(x,y)$", r"頂点 $A_{1}$", r"線分 $AB$",
+                    r"辺 $BC=a$", r"三角形 $PQR$ の面積", r"角 $ABC$", r"点 $\mathit{Q}$",
+                    r"$\triangle ABC$", r"$\angle XYZ=90^{\circ}$", r"$\overrightarrow{AB}=\vec{a}$"]:
+            with self.subTest(src=src):
+                self.check(src, ["geometry-label"])
+        hit, = self.check("$$\n  \\angle ABC=60^{\\circ}\n$$", ["geometry-label"])
+        self.assertEqual(hit["line"], 4)
+        self.assertIn(r"\mathrm", hit["message"])
+
+    def test_explicit_quantities_and_unchanged_endpoints(self):
+        for src in [r"半径 $\mathrm{R}$", r"内接円の半径を $\mathrm{r}$ とおく。",
+                    r"辺の長さを $\mathrm{a}$ とする。", r"辺 $\mathrm{BC}$ の長さを $\mathrm{x}$ とおく。",
+                    r"$\mathrm{AB}=\mathrm{r}$", r"$\mathrm{a}=\mathrm{BC}$"]:
+            with self.subTest(src=src):
+                self.check(src, ["geometry-quantity"])
+        self.check(r"点 $R$ と半径 $\mathrm{r}$", ["geometry-label", "geometry-quantity"])
+
+    def test_roles_cannot_be_inferred_from_spelling(self):
+        for src in [r"点 $\mathrm{R}$，点 $\mathrm{P}_{i}(x,y)$", r"半径 $r$，外接円の半径 $R$",
+                    r"半径 $\mathrm{OP}$，辺 $a$，辺 $\mathrm{BC}=a$", r"$\mathrm{AB}=\mathrm{CD}$",
+                    r"$\triangle\mathrm{ABC}$，$A=\angle\mathrm{A}$，$a=2R\sin A$",
+                    r"$\overrightarrow{\mathrm{AB}}=\vec{a}$，$\vec{u}\perp\vec{v}$",
+                    r"右辺 $AB$ は積，得点 $X$ は確率変数。", r"$P(A)$，${}_{n}\mathrm{C}_{r}$",
+                    r"$R=AB$，$A+B$，$P(x)$，$r=\sqrt{x^{2}+y^{2}}$",
+                    r"長さ $3\,\mathrm{m}$", r"$\mathrm{AB}=2\mathrm{m}$", r"角 $A$ を変数とする。", r"$A\triangle B$"]:
+            with self.subTest(src=src):
+                self.check(src)
+
+    def test_geometry_model_in_notation(self):
+        path = os.path.join(SKILLS, "high-school-math-answers", "references", "notation.md")
+        with open(path, encoding="utf-8") as handle:
+            example = handle.read().split("**本文と式を一緒に点検する例。**", 1)[1].split("\n\n", 1)[1]
+        body = example.split("\n\n上の例では", 1)[0]
+        self.assertIn(r"$$\mathrm{OP}=r$$", body)
+        self.assertEqual(hs.lint_text(answer(body), "math"), [])
+
+    def test_scope_of_font_commands_and_point_indices(self):
+        for src in [r"半径 $\mathrm R$", r"半径 $\mathrm{R}'$", r"点 $\mathrm{X(u,v)}$", r"$\mathrm{\vec{a}}$",
+                    r"$\mathrm{y=f(x)}$", r"$\mathrm{PQ}=2\mathrm{R}\sin\theta$"]:
+            with self.subTest(src=src):
+                self.check(src, ["geometry-quantity"])
+        self.check(r"$\overrightarrow{P_iQ_i}=u\vec{a}$", ["geometry-label"])
+        self.check(r"$\vec{AB}=\vec{a}$", ["geometry-label"])
+        self.check(r"$\mathrm{PQ}=\mathrm{r}。$", ["display-punctuation", "geometry-quantity"])
+        for src in [r"中点 $\mathrm R$，点 $\mathrm X(u,v)$", r"$\mathrm{PQ}=2R\sin\theta$",
+                    r"$\overrightarrow{\mathrm{P}_i\mathrm{Q}_i}=u\vec{a}$", r"$\vec{\mathrm{AB}}=\vec{a}$",
+                    r"事象 $A$，面積 $S$，確率 $P(k,l)$，球 $K$ の中心 $\mathrm{U}$"]:
+            self.check(src)
+
+    def test_question_numbers_proof_marks_and_cases(self):
+        for src in [r"(2)　$x=1$。", r"**答**　（２）　$x=1。$", r"$x=2$。$\;\blacksquare$",
+                    r"$$x=2。\;\blacksquare$$", r"$x=2$。■", r"$$x=2。■$$", r"$$\begin{cases}x=1,\\y=2。\end{cases}$$"]:
+            with self.subTest(src=src):
+                self.check(src, ["display-punctuation"])
+        self.check(r"(2)　よって $x=1$。")
+        self.check(r"$$\begin{cases}x=1,\\y=2,\end{cases}\qquad (a>0)$$")
+
+    def test_punctuation_inside_outside_and_equation_labels(self):
+        for src in [r"$$x=1。$$", r"$$x=1$$，", r"\[x=1.\]", r"　$x=1、$　……①",
+                    r"　$x=1$。　……①", r"　$x=1$　……①。", r"$$x=1,\tag{A}$$",
+                    r"$$x=1．\quad$$", "$$\nx=1. % 末尾\n$$", r"**答**　$x=1$。"]:
+            with self.subTest(src=src):
+                self.check(src, ["display-punctuation"])
+
+    def test_only_last_aligned_row_and_real_source_line(self):
+        for end in (r"", r"\\", r"\\[2pt]"):
+            src = "$$\\begin{aligned}\nx&=1,\\\\\ny&=2.5，" + end + "\n\\end{aligned}$$"
+            hit, = self.check(src, ["display-punctuation"])
+            self.assertEqual(hit["line"], 5)
+            self.assertIn("2.5，", hit["excerpt"])
+            self.check(src.replace("2.5，", "2.5"))
+
+    def test_prose_decimals_tex_and_nested_content_are_preserved(self):
+        for src in [r"よって $x=1$。", r"$x=1$，$y=2$。", r"$x=1$，したがって $y=2$。",
+                    r"　$x=1$　……①", r"$$\mathrm{P}(x,y),\quad x=1.25$$", r"$$x=1\,$$",
+                    r"$$\left.\dfrac{x}{2}\right.$$", r"$$x=1\Bigg.$$",
+                    r"$$1,2,3,...$$", r"$$x=1\text{。}$$", r"$$\begin{cases}x=1,\\y=2\end{cases}$$",
+                    "$$x=1 % \\angle ABC。\n$$", r"`点 $P$，半径 $\mathrm{r}$，$$x=2。$$`"]:
+            with self.subTest(src=src):
+                self.check(src)
+        self.check("点 $P$，半径 $\\mathrm{r}$\n\n$$x=2。$$", subject="physics")
+
+
 class TestForm(unittest.TestCase):
     def test_answer_line(self):
         self.assertIn("answer-missing", ids("**解答**\n\n$x=2$ である。\n"))
@@ -494,6 +591,8 @@ class TestRulesAreTheSource(unittest.TestCase):
     DOUBLE = {
         "aligned-anchor": r"関係記号の手前に整列点を置く", "aligned-pair": r"aligned の開始と終了が対応",
         "aligned-guide": r"整列点が1つもない",
+        "geometry-label": r"点名を表す文字だけを", "geometry-quantity": r"量を置いた文字の立体指定を",
+        "display-punctuation": r"式末の句読点だけを",
         "boxed": r"\\boxed", "ineq": r"\\(?:le|ge|leq|geq)(?![A-Za-z])|[≤≥]|≦\s*≧", "implies": r"\\implies",
         "iff": r"本当に同値|同値の(?:とき|ところ)だけ", "forall-exists": r"\\forall|\\exists|[∀∃]",
         "prod": r"\\prod|総乗", "binom": r"\\binom", "mathbb": r"\\mathbb|白抜き|数の集合は記号",
@@ -655,6 +754,18 @@ class TestRunVerify(unittest.TestCase):
         proc = subprocess.run([sys.executable, MATH_SCRIPT] + list(args), input=stdin, capture_output=True,
                               text=True, cwd=self.tmp)
         return proc.returncode, proc.stdout
+
+    def test_math_typography_lint_exit_code(self):
+        before = answer("点 $P(x,y)$ と半径 $\\mathrm{r}$\n\n$$\\mathrm{OP}=r。$$")
+        after = answer("点 $\\mathrm{P}(x,y)$ と半径 $r$\n\n$$\\mathrm{OP}=r$$")
+        code, out = self.cli("lint", "--subject", "math", "-", stdin=before)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR 3 件・WARN 0 件", out)
+        for rid in ["geometry-label", "geometry-quantity", "display-punctuation"]:
+            self.assertIn(rid, out)
+        code, out = self.cli("lint", "--subject", "math", "-", stdin=after)
+        self.assertEqual(code, 0, out)
+        self.assertIn("ERROR 0 件・WARN 0 件", out)
 
     def test_cycle(self):
         code, out = self.cli("run", "--subject", "math", "--final", self.final, "--state-dir", self.state)
