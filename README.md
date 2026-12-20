@@ -1,7 +1,7 @@
 # high-school-skills
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](.claude-plugin/plugin.json)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757.svg)](https://code.claude.com/docs/en/plugins)
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-8A2BE2.svg)](https://agentskills.io/)
 
@@ -76,7 +76,7 @@
 | 解き方 | マクローリン展開とロピタルの定理（高校の範囲外） | 積分で不等式を作り，はさみうちの原理 |
 | 解答のほかに | 別解と感想 | 何も書かない |
 | 答 | 「答え：」（別の回では `\boxed`） | 独立した `**答**` の行 |
-| 同梱の検査にかけると | ERROR 12 件・WARN 3 件 | ERROR 0 件・WARN 0 件 |
+| 同梱の検査（1.1.0）にかけると | ERROR 12 件・WARN 3 件 | ERROR 0 件・WARN 0 件 |
 
 ## 入っているスキル
 
@@ -136,7 +136,11 @@ flowchart LR
   R1 -- "候補なし" --> V
 ```
 
-- 記号・命令・書式・範囲外の語のように機械的に判定できる規則は `hs_check.py` が正本で，出力の各行が「なぜだめか → 何に直すか」を示します。確実に反するものが ERROR，文脈で判断が要るものが WARN です。
+- 機械的に判定できる規則は `hs_check.py` が正本で，出力の各行が「なぜか → 何に直すか・何と照らすか」を示します。段階は3つです。
+  - **ERROR**：機械で確実に言える誤り。示した数で計算が合わない，両辺の単位が違う，数式が描画できない，など。
+  - **WARN**：文脈で決まるもの。範囲外の解法の疑い，論理の抜けの疑い，丸めた途中の値，有効数字の不ぞろいなど。
+  - **書式**：記号の字形や区切りのそろえ方。誤りではありません。機械で直せるものは `--fix` で直します。
+- 用語と範囲の規則の出典（学習指導要領・解説・教科書の資料）は [`term-sources.md`](skills/high-school-math-answers/references/term-sources.md) にあります。
 - 解き方の禁止（ロピタルの定理を使わない，など）と，条件・十分性・場合分けのように検査では判定できないことは `SKILL.md` に書いてあります。
 
 <details>
@@ -145,6 +149,7 @@ flowchart LR
 ```sh
 S=skills/high-school-math-answers          # 物理なら skills/high-school-physics-answers
 python3 "$S/scripts/hs_check.py" lint --subject math answer.md                      # 検査だけ（記録しない）
+python3 "$S/scripts/hs_check.py" lint --subject math --fix answer.md                # 書式を直して書き戻してから検査
 python3 "$S/scripts/hs_check.py" run --subject math --final answer.md --problem problem.md
 python3 "$S/scripts/hs_check.py" verify --final answer.md                           # 記録と同じ本文か
 ```
@@ -152,6 +157,7 @@ python3 "$S/scripts/hs_check.py" verify --final answer.md                       
 - `run` は最終稿のハッシュと結果を `.hs-check/`（git の最上位か作業ディレクトリ）に記録します。場所は `--state-dir` か環境変数 `HS_CHECK_STATE_DIR` で変えられます。
 - 答案が `![解図1](fig1.svg)` のように SVG を参照し，svg-figures が隣にあれば，`run` は `lint_svg.py` もかけます。
 - `hs_check.py rules --subject math` が規則の一覧を出します。各スキルの `references/check-rules.md` はこの出力で，テスト（`python3 -B -m unittest discover -s tests`）が一致を確かめます。2つのスキルの `hs_check.py` は同じファイルです。
+- 検査の誤検出と見逃しは，`tests/evalset/` の正しい答案と誤りを入れた答案で数えます（`python3 -B tests/evaluate.py`）。悪くなるとテストが落ちます。この組は規則を直すのに使った答案なので，そこでの見逃しの少なさは，初めて見る答案には当てはまりません。初めて見る答案で測った数は `tests/evalset/README.md` にあります。
 
 </details>
 
