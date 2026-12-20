@@ -141,7 +141,7 @@ def report(result):
                 for rid, c in sorted(result["false"][level].items(), key=lambda x: -x[1])]
     rows = {k: v for k, v in result["missed"].items() if k != "数を1つ変えた式"}
     miss, total = (sum(v[i] for v in rows.values()) for i in (0, 1))
-    out.append("誤りを入れた答案 {} 本，見逃し {} 本（{:.1f}%）".format(total, miss, 100 * miss / total))
+    out.append("誤りを入れた答案 {} 本，見逃し {} 本（{:.1f}%。規則を直すのに使った答案での数で，初めて見る答案ではもっと見逃す）".format(total, miss, 100 * miss / total))
     out += ["    {} {} / {}".format(k, *v) for k, v in rows.items()]
     out.append("数を1つ変えた式 {1} 個，見逃し {0} 個".format(*result["missed"]["数を1つ変えた式"]))
     return "\n".join(out)

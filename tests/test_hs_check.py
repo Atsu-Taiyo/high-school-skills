@@ -180,7 +180,8 @@ class TestCommands(unittest.TestCase):
     def test_implies_and_iff(self):
         self.assertIn("implies", ids(answer("$p\\implies q$")))
         self.assertNotIn("implies", ids(answer("$p\\Rightarrow q$")))
-        self.assertIn("iff", ids(answer("$p\\iff q$"), level="WARN"))
+        self.assertIn("iff", ids(answer("$\\sqrt{x}=x-2\\iff x=(x-2)^{2}$"), level="WARN"))
+        self.assertNotIn("iff", ids(answer("$x^{2}-x=0\\iff x(x-1)=0$")))
 
     def test_symbols(self):
         for src, rid in [("\\forall x", "symbol"), ("\\exists x", "symbol"), ("\\prod a_k", "symbol"),
@@ -417,6 +418,34 @@ class TestWords(unittest.TestCase):
         # 強調や改行で切れていても同じ語とみる
         self.assertIn("scope-word", ids(answer("**ロピタル**の\n定理より，$x=1$ である。")))
 
+    def test_textbook_terms(self):
+        """教科書の言い方と違う語は WARN。問題文にある語と，正しい別の言い方には出さない。"""
+        for text, subject in (("判定式を $D$ とする。", "math"), ("垂直効力を $N$ とする。", "physics"), ("数学的帰能法で示す。", "math"),
+                              ("静摩擦係数は $0.50$ である。", "physics")):
+            self.assertIn("term", ids(answer(text), subject, level="WARN"), text)
+            self.assertNotIn("term", ids(answer(text), subject, problem=text), text)
+        for text, subject in (("多項式 $P(x)$ を整式 $x-1$ で割る。", "math"), ("単振子の周期を求める。素電荷は $e$ である。静電容量は $C$ である。", "physics"),
+                              ("等積変化と等圧変化を比べる。", "physics"), ("乗法定理と加法定理を使う。接線ベクトルと法線ベクトルを求める。", "math")):
+            self.assertNotIn("term", ids(answer(text), subject), text)
+
+    def test_terms_have_sources(self):
+        with open(os.path.join(SKILLS, "high-school-math-answers", "references", "term-sources.md"), encoding="utf-8") as handle:
+            rows = dict(re.findall(r"^\| ([^|]+) \| `.+` \| ([^|]+) \|$", handle.read(), re.M))
+        with open(os.path.join(SKILLS, "high-school-math-answers", "references", "term-sources.md"), encoding="utf-8") as handle:
+            near = dict(re.findall(r"([^：；（）\n]+)（([^）]+)）", handle.read().split("### 1字違いを見る用語")[1]))
+        for _, _, right in hs.TERMS:
+            self.assertTrue(rows.get(right, "").strip(), right)
+        for terms in hs.NEAR_TERMS.values():
+            for term in terms.split():
+                self.assertTrue(near.get(term, "").strip(), term)
+
+    def test_term_mixups(self):
+        bad = "$p\\Rightarrow q$ は真，$q\\Rightarrow p$ は偽である。よって，$p$ は $q$ であるための必要条件である。"
+        self.assertIn("term-mixup", ids(answer(bad), level="WARN"))
+        self.assertNotIn("term-mixup", ids(answer(bad.replace("必要条件", "十分条件"))))
+        self.assertIn("term-mixup", ids(answer("体積が一定であるから，定圧変化である。"), "physics", level="WARN"))
+        self.assertNotIn("term-mixup", ids(answer("体積が一定であるから，定積変化である。"), "physics"))
+
     def test_problem_terms_are_allowed(self):
         text = answer("慣性モーメントを $I$ とする。")
         self.assertIn("scope-word", ids(text, "physics", level="WARN"))
@@ -472,6 +501,49 @@ class TestCalc(unittest.TestCase):
         self.assertNotIn("calc", ids(answer("$1+1=3$ となり矛盾する。")))
 
 
+class TestFirstSeenKinds(unittest.TestCase):
+    """初めて見る答案で見逃した種類。どれも，誤りの形と，よく似た正しい形を対にして置く。"""
+
+    def test_general_term_needs_the_first_term(self):
+        bad = "$S_{n}=n^{2}+1$ より，$a_{n}=S_{n}-S_{n-1}=n^{2}+1-\\{(n-1)^{2}+1\\}=2n-1$ である。"
+        self.assertIn("missing-step", ids(answer(bad), level="WARN"))
+        self.assertNotIn("missing-step", ids(answer("$n\\geqq2$ のとき，" + bad + "$n=1$ のとき，$a_{1}=S_{1}=2$ である。")))
+
+    def test_solutions_are_put_back(self):
+        problem = "連立方程式 $2x+y=7$，$x-y=2$ を解け。"
+        text = "**解答**\n\n$2x+y=7$，$x-y=2$ の辺々を加えると $3x=9$ である。\n\n**答**　$x=3$，$y={}$\n"
+        self.assertIn("root", ids(text.format(2), problem=problem, level="WARN"))
+        self.assertEqual(ids(text.format(1), problem=problem) & {"root", "calc"}, set())
+
+    def test_symbols_in_the_problem_are_allowed(self):
+        text = answer("$A^{c}$ の要素を求める。")
+        self.assertIn("symbol", ids(text, level="WARN"))
+        self.assertNotIn("symbol", ids(text, problem="$A$ の補集合を $A^{c}$ とする。"))
+
+    def test_quantity_and_unit(self):
+        self.assertIn("unit-quantity", ids(answer("消費電力は $P=60\\ \\mathrm{J}$ である。"), "physics"))
+        self.assertNotIn("unit-quantity", ids(answer("消費電力は $P=60\\ \\mathrm{W}$ である。"), "physics"))
+
+    def test_significant_figures(self):
+        problem = "質量 $2.0\\ \\mathrm{kg}$ の物体に $3.0\\ \\mathrm{N}$ の力を加える。加速度の大きさを求めよ。"
+        text = "**解答**\n\n運動方程式より $a=\\dfrac{3.0}{2.0}=1.5\\ \\mathrm{m/s^{2}}$ である。\n\n**答**　$%s\\ \\mathrm{m/s^{2}}$\n"
+        self.assertIn("sigfig", ids(text % "1.5000", "physics", problem=problem))
+        self.assertNotIn("sigfig", ids(text % "1.5", "physics", problem=problem))
+
+    def test_right_lines_that_were_misread(self):
+        """初めて見る答案で誤って出した形。"""
+        for line in ("$W=3.0\\times3.43=1.0\\times10\\ \\mathrm{J}$ である。",                     # 指数を省いた 1.0×10
+                     "(1/2) m v² = 0.25 → v² = 1.0 → v = 1.0 m/s",                            # → の後は別の式
+                     "λ = v/f = 2.0×10⁸ m/s ÷ 5.0×10¹⁴ Hz = 4.0×10⁻⁷ m，v = 2.0×10⁸ m/s，f = 5.0×10¹⁴ Hz",
+                     "$C=4.7\\ \\mu\\mathrm{F}=4.7\\times10^{-6}\\ \\mathrm{F}$ である。"):
+            self.assertEqual(ids(answer(line), "physics") & {"calc", "calc-scale", "unit-quantity", "unit-equation", "root"}, set(), line)
+        for line in ("$(x-1)-(x-4)=7$，すなわち $3=7$ となり，解はない。",
+                     "真数は正であるから $x>1$。$\\log_{2}(x-1)+\\log_{2}(x+1)=\\log_{2}(x-1)(x+1)=\\log_{2}(x^{2}-1)$ である。"):
+            self.assertEqual(ids(answer(line)) & {"calc", "algebra"}, set(), line)
+        self.assertIn("calc", ids(answer("$W=3.0\\times3.43=1.2\\times10\\ \\mathrm{J}$ である。"), "physics"))
+        self.assertIn("calc-scale", ids(answer("$C=4.7\\ \\mu\\mathrm{F}=4.7\\times10^{-5}\\ \\mathrm{F}$ である。"), "physics"))
+
+
 class TestFix(unittest.TestCase):
     def test_fix_changes_only_form(self):
         src = answer("よって、$a\\le b$，$\\frac{1}{2}$，$\\ln x$，$\\boxed{3}$ である。`\\le`")
@@ -487,7 +559,7 @@ class TestFix(unittest.TestCase):
             self.assertEqual(hs.fix_text(once, item.subject, item.problem)[0], once, item.name)
 
             def solid(text):
-                return {(f["level"], f["id"]) for f in hs.lint_text(text, item.subject, item.problem) if f["level"] != STYLE}
+                return {(f["level"], f["id"]) for f in hs.lint_text(text, item.subject, item.problem) if f["level"] != STYLE and f["id"] not in hs.FIXABLE}
             self.assertEqual(solid(once), solid(item.body), item.name)
 
     def test_fix_command_writes_back(self):
@@ -631,7 +703,7 @@ class TestRulesAreTheSource(unittest.TestCase):
                   r"|\\(?:cot|sec|csc|exp)(?![A-Za-z])|\\l(?:floor|ceil)|\\nmid|\\(?:gcd|lcm)|\\bmod|\\Pi_|\\mapsto|\\(?:qed|blacksquare)|∎|:=|\\triangleq",
         "bold-vector": r"\\(?:mathbf|boldsymbol|bm)(?![A-Za-z])|太字", "scope-hyperbolic": r"\\(?:sinh|cosh|tanh)", "ln": r"\\ln(?![A-Za-z])",
         "cond-prob": r"P\(B\s*(?:\||\\mid)", "max-min": r"\\(?:max|min)(?![A-Za-z])", "column-vector": r"pmatrix|縦ベクトル", "approx": r"\\(?:approx|simeq|sim)(?![A-Za-z])",
-        "therefore": r"\\(?:therefore|because)|[∴∵]", "words-en": r"s\.t\.|Q\.E\.D|w\.l\.o\.g", "phi": r"\\phi(?![A-Za-z])",
+        "therefore": r"\\(?:therefore|because)|[∴∵]", "qed": r"\\(?:square|blacksquare)|[□■]", "words-en": r"s\.t\.|Q\.E\.D|w\.l\.o\.g", "phi": r"\\phi(?![A-Za-z])",
         "env": r"`align`|\\begin\{(?:align|equation|eqnarray|gather)\*?\}", "tag-label": r"\\(?:tag|label|eqref)(?![A-Za-z])",
         "macro-def": r"\\(?:newcommand|renewcommand|DeclareMathOperator)", "unknown-macro": r"\\n[CP]r|tabular|siunitx|\\(?:si|SI|celsius)(?![A-Za-z])",
         "brace-pair": r"波括弧の対応", "vec-subscript": r"矢印の外",
@@ -652,7 +724,7 @@ class TestRulesAreTheSource(unittest.TestCase):
               "congruence", "sufficient", "obvious", "memo-scope",
               # 計算・単位・論理：答案の中身の誤り
               "calc", "calc-rounded", "calc-scale", "unit-equation", "unit-missing", "unit-quantity", "sigfig", "algebra", "derivative", "root",
-              "log-domain", "am-gm-equality", "square-check", "divide-zero", "gauss-misuse"}
+              "missing-step", "term", "term-mixup", "log-domain", "am-gm-equality", "square-check", "divide-zero", "gauss-misuse"}
     # 語で見分けにくいか，書く前に知っておく必要があって本文に残すもの（memo-file は SKILL.md の「答案の前後に作業報告を書かない」，
     # eqno-problem は notation.md 13節の系列の表，answer-missing は答案の形の説明として残す）
     UNGUARDED = {"text-long", "text-unit", "paren-delim", "answer-missing",

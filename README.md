@@ -157,7 +157,7 @@ python3 "$S/scripts/hs_check.py" verify --final answer.md                       
 - `run` は最終稿のハッシュと結果を `.hs-check/`（git の最上位か作業ディレクトリ）に記録します。場所は `--state-dir` か環境変数 `HS_CHECK_STATE_DIR` で変えられます。
 - 答案が `![解図1](fig1.svg)` のように SVG を参照し，svg-figures が隣にあれば，`run` は `lint_svg.py` もかけます。
 - `hs_check.py rules --subject math` が規則の一覧を出します。各スキルの `references/check-rules.md` はこの出力で，テスト（`python3 -B -m unittest discover -s tests`）が一致を確かめます。2つのスキルの `hs_check.py` は同じファイルです。
-- 検査の誤検出と見逃しは，`tests/evalset/` の正しい答案と誤りを入れた答案で数えます（`python3 -B tests/evaluate.py`）。悪くなるとテストが落ちます。
+- 検査の誤検出と見逃しは，`tests/evalset/` の正しい答案と誤りを入れた答案で数えます（`python3 -B tests/evaluate.py`）。悪くなるとテストが落ちます。この組は規則を直すのに使った答案なので，そこでの見逃しの少なさは，初めて見る答案には当てはまりません。初めて見る答案で測った数は `tests/evalset/README.md` にあります。
 
 </details>
 

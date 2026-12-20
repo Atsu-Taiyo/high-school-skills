@@ -92,7 +92,7 @@ RULES = {
         "問われた量の単位を付ける（比・効率・係数のように単位のない量なら，そのままでよい）"),
     "unit-quantity": ("WARN", PHYS, "量の名前と単位が合わない",
         "何の量を答えたかと，その量の単位を照らす"),
-    "sigfig": ("WARN", PHYS, "答の有効数字の桁数が，問題の指定またはほかの答とそろっていない",
+    "sigfig": ("WARN", PHYS, "答の有効数字の桁数が，問題の指定か与えられた数値の桁数と合わない",
         "問題の指定（なければ与えられた数値）の桁数と照らし，最後に1回だけ丸める"),
     # --- WARN：範囲外の解法の疑い（語は SCOPE_WORDS）
     "scope-word": ("WARN", BOTH, "高校の教科書の本文にない解法の疑い", ""),
@@ -143,6 +143,14 @@ RULES = {
         "根拠になる条件や定理を書く"),
     "sufficient": ("WARN", MATH, "条件を求める問題で「〜であればよい」と書くと，十分条件しか示していないことになる",
         "必要性も示しているかを照らす（同値なら「〜となるための条件は」）"),
+    "missing-step": ("WARN", MATH, "決まって書く確かめが見当たらない", "その一言か確かめを足す"),
+    # --- WARN：用語と記号
+    "term": ("WARN", BOTH, "教科書の用語と違う言い方", "教科書の用語に直す（問題文がその語を使っていれば，そのままでよい）"),
+    "term-mixup": ("WARN", BOTH, "用語の取り違えの疑い", "語の意味と，書いた値や条件を照らす"),
+    "symbol": ("WARN", BOTH, "高校の教科書で見かけない記号", "言葉か教科書の記号で書く"),
+    "binom": ("WARN", BOTH, "教科書の組合せの記号は C", "組合せは {}_{n}\\mathrm{C}_{r}"),
+    "cond-prob": ("WARN", MATH, "教科書の条件付き確率の記号と違う", "条件付き確率は $P_{A}(B)$"),
+    "words-en": ("WARN", MATH, "英語の略語は答案の言葉でない", "「…を満たす」「…と同値」「（証明終）」"),
     # --- WARN：答案に残ったメモ
     "memo": ("WARN", BOTH, "検算や作業のメモが答案に残っている疑い",
         "自分のための検算なら消す（同値でない変形の後の確かめは，答案の論理として残す）"),
@@ -165,7 +173,6 @@ RULES = {
     "phi": (STYLE, BOTH, "教科書の φ は \\varphi の字形", "φ は \\varphi"),
     "implies": (STYLE, BOTH, "教科書の「ならば」は ⇒", "「ならば」は \\Rightarrow"),
     "approx": (STYLE, BOTH, "教科書の「ほぼ等しい」は ≒", "ほぼ等しいは \\fallingdotseq，分布は「…に従う」"),
-    "binom": (STYLE, BOTH, "教科書の組合せの記号は C", "組合せは {}_{n}\\mathrm{C}_{r}"),
     "boxed": (STYLE, BOTH, "答は枠で囲まず，答の行で示す", "\\boxed を外し，独立した行の「**答**　…」に書く"),
     "frac": (STYLE, BOTH, "文中の \\frac は小さく組まれる", "文中の分数は \\dfrac（別行の式と，指数・添字の中は \\frac でよい）"),
     "displaystyle": (STYLE, BOTH, "文中の lim・Σ・∫ は小さく組まれて読みにくい", "文中の \\lim・\\sum・\\int には \\displaystyle"),
@@ -176,13 +183,11 @@ RULES = {
     "vec-subscript": (STYLE, BOTH, "矢印が添字まで伸びて教科書の形と違う", "添字は矢印の外（\\vec{e}_1）"),
     "term-condenser": (STYLE, PHYS, "指導要領・解説の表記は「コンデンサー」", "コンデンサー（問題文の表記があれば合わせる）"),
     # --- 書式：自分で直すもの
-    "symbol": (STYLE, BOTH, "高校の教科書で見かけない記号", "言葉か教科書の記号で書く"),
+    "qed": (STYLE, MATH, "証明の終わりの記号は本によって違う", "「（証明終）」"),
     "bold-vector": (STYLE, BOTH, "教科書のベクトルは矢印で書く", "ベクトルは \\vec{a}"),
-    "cond-prob": (STYLE, MATH, "教科書の条件付き確率の記号と違う", "条件付き確率は $P_{A}(B)$"),
     "max-min": (STYLE, MATH, "max・min は教科書の本文の記号でない", "「最大値」「最小値」と言葉で書くか，意味を添える"),
     "column-vector": (STYLE, BOTH, "教科書のベクトルの成分は横に並べる", "$(a_{1},a_{2})$ と書く（行列を扱う問題なら，そのままでよい）"),
     "therefore": (STYLE, BOTH, "∴ ∵ は答案の文でなく記号でつなぐことになる", "「よって」「…であるから」"),
-    "words-en": (STYLE, MATH, "英語の略語は答案の言葉でない", "「…を満たす」「…と同値」「（証明終）」"),
     "env": (STYLE, BOTH, "環境によって描画できない", "複数行は $$\\begin{aligned}…\\end{aligned}$$"),
     "tag-label": (STYLE, BOTH, "環境によって描画できない", "式番号は「　$式$　……①」の形で数式の外に書く"),
     "macro-def": (STYLE, BOTH, "定義した命令は，貼り付けた先で描画されないことがある", "命令を定義せず毎回そのまま書く"),
@@ -223,22 +228,34 @@ SPELLING = [
     ("phi", BOTH, r"\\phi" + _END + r"|ϕ", None),
     ("approx", BOTH, r"\\(?:approx|simeq|sim)" + _END + r"|≈", None),
     ("binom", BOTH, r"\\[dt]?binom" + _END, None),
-    ("symbol", BOTH, r"\\(?:forall|exists|nexists)" + _END + r"|[∀∃]", "「すべての…について」「…が存在する」と言葉で書く"),
+    ("symbol", BOTH, r"\\(?:forall|exists|nexists)" + _END + r"|[∀∃∄]", "「すべての…について」「…が存在する」と言葉で書く"),
     ("symbol", BOTH, r"\\prod" + _END, "積は書き並べる（$a_{1}a_{2}\\cdots a_{n}$，$n!$）"),
-    ("symbol", BOTH, r"\\mathbb" + _END, "「$x$ は実数」「$n$ は自然数」と言葉で書く"),
-    ("symbol", BOTH, r"\\(?:land|lor|lnot|neg|wedge|vee)" + _END, "「かつ」「または」「…でない」"),
-    ("symbol", MATH, r"\\(?:langle|rangle)" + _END, "内積は $\\vec{a}\\cdot\\vec{b}$"),
+    ("symbol", BOTH, r"\\mathbb" + _END + r"|[ℝℕℤℚℂ]", "「$x$ は実数」「$n$ は自然数」と言葉で書く"),
+    ("symbol", BOTH, r"\\(?:land|lor|lnot|neg|wedge|vee)" + _END + r"|[∧∨¬]", "「かつ」「または」「…でない」"),
+    ("symbol", MATH, r"\\(?:langle|rangle)" + _END + r"|[⟨⟩]", "内積は $\\vec{a}\\cdot\\vec{b}$"),
     ("symbol", MATH, r"\\[lr]?Vert" + _END, "ベクトルの大きさは \\lvert \\rvert"),
     ("symbol", BOTH, r"\\(?:cot|sec|csc)" + _END, "$\\dfrac{1}{\\tan\\theta}$ などで書く"),
     ("symbol", BOTH, r"\\exp" + _END, "$e^{x}$ と書く"),
-    ("symbol", MATH, r"\\(?:lfloor|rfloor|lceil|rceil)" + _END, "[x]（定義を添える）"),
-    ("symbol", MATH, r"\\nmid" + _END, "「…の倍数でない」と言葉で書く"),
+    ("symbol", MATH, r"\\(?:lfloor|rfloor|lceil|rceil)" + _END + r"|[⌊⌋⌈⌉]", "[x]（定義を添える）"),
+    ("symbol", MATH, r"\\nmid" + _END + r"|(?<![\w{|])(?:\d+|[a-z])\s*(?:\\mid(?![A-Za-z])|∣)\s*[a-z\d](?![^{}\n$]*\\\})", "「…の倍数である」「…の倍数でない」と言葉で書く"),
+    ("symbol", MATH, r"(?:\\\{|(?<![\\_^A-Za-z}])\{)\s*\(?[a-z](?:\s*,\s*[a-z]\))?\s*(?::|\\colon)\s*[^{}$\n]*[=<>≦≧≤≥]", "集合は $\\{x\\mid \\cdots\\}$"),
     ("symbol", MATH, r"\\(?:gcd|lcm)" + _END + r"|\\(?:mathrm|operatorname)\{lcm\}", "「最大公約数」「最小公倍数」"),
     ("symbol", MATH, r"\\bmod" + _END, "「$a$ を $b$ で割った余り」"),
     ("symbol", MATH, r"\\Pi\s*_", "重複順列は $n^{r}$"),
-    ("symbol", MATH, r"\\mapsto" + _END, "「関数 $y=f(x)$」と書く"),
-    ("symbol", MATH, r"\\(?:square|blacksquare|Box|qed)" + _END + r"|[□■∎]", "「（証明終）」"),
+    ("symbol", MATH, r"\\mapsto" + _END + r"|↦", "「関数 $y=f(x)$」と書く"),
+    ("symbol", MATH, r"\\qed" + _END + r"|∎", "「（証明終）」"),
+    ("qed", MATH, r"\\(?:square|blacksquare|Box)" + _END + r"|[□■]", None),
     ("symbol", MATH, r"\\triangleq" + _END + r"|(?<![<>!=]):=", "「…とおく」「…と定める」"),
+    ("symbol", MATH, r"\\cong" + _END + r"|≅", "図形の合同は $\\triangle ABC\\equiv\\triangle DEF$"),
+    ("symbol", MATH, r"(?<![A-Za-z\\])[A-Z]\s*\^\s*(?:\{\s*(?:c|\\complement)\s*\}|c(?![A-Za-z])|\\complement|∁)|[A-Z]ᶜ|∁", "余事象・補集合は $\\overline{A}$"),
+    ("symbol", MATH, r"(?:\||\\lvert|\\vert)\s*[A-Z]\s*(?:\\(?:cap|cup)(?![A-Za-z])|[∩∪])\s*[A-Z]\s*(?:\||\\rvert|\\vert)|\\#\s*[A-Z(]|\\operatorname\{card\}", "要素の個数は $n(A)$"),
+    ("symbol", MATH, r"(?<![A-Za-z\\])(?:[EV]|\\mathrm\s*\{[EV]\})\s*(?:\\left|\\[bB]igg?l?)?\s*\[\s*[A-Za-z0-9]|\\(?:mathrm|operatorname)\s*\{(?:Var|Cov)\}|(?<![A-Za-z])(?:Var|Cov)\s*\(", "期待値は $E(X)$，分散は $V(X)$"),
+    ("symbol", MATH, r"(?:\||\\vert|\\rvert)\s*_\s*(?:\{[^{}]*\}|[0-9a-z])\s*\^\s*(?:\{|\\|[0-9a-z])|\\(?:right|[bB]igg?r?)\s*(?:\||\\vert|\\rvert)\s*_", "定積分の値は $\\Bigl[F(x)\\Bigr]_{a}^{b}$，微分係数は $f'(a)$"),
+    ("symbol", MATH, r"\\(?:subseteq|supseteq|subsetneq|setminus)" + _END + r"|[⊆⊇⊊∖]", "部分集合は $\\subset$，差は $A\\cap\\overline{B}$"),
+    ("symbol", MATH, r"(?<![A-Za-z\\点])[PC]\s*\(\s*\w+\s*,\s*\w+\s*\)\s*(?:=\s*\d+\s*(?:[×·*!]|\\times|\\cdot)|[×·*/]|\\times|\\cdot)", "順列は ${}_{n}\\mathrm{P}_{r}$，組合せは ${}_{n}\\mathrm{C}_{r}$"),
+    ("symbol", MATH, r"\\(?:Re|Im)" + _END + r"|\\(?:mathrm|operatorname)\s*\{(?:Re|Im)\}|(?<![A-Za-z\\])(?:Re|Im)(?:\s*\(|\s+)[a-z](?![a-z])", "「実部」「虚部」と言葉で書く"),
+    ("symbol", MATH, r"\[\s*-?[\w√./\\{}]+\s*,\s*(?:-?[\w√./\\{}]+|\\infty|∞)\s*\)|(?<![A-Za-z])\(\s*(?:-?[\d√./]+|-?\\infty|-?∞|[−-]?[\w./]+)\s*,\s*-?[\w√./\\{}]+\s*\](?!\()|(?:\\in(?![a-z])|∈)\s*[\[(]\s*-?[^\s,()\[\]]+\s*,", "範囲は不等号で書く（$0\\leqq x<2$）"),
+    ("symbol", MATH, r"\\(?:nCr|choose)" + _END + r"|(?<![A-Za-z\\])nC[rk](?![A-Za-z])", "組合せは ${}_{n}\\mathrm{C}_{r}$"),
     ("bold-vector", BOTH, r"\\(?:mathbf|boldsymbol|bm)(?:\s*\{\s*(?:[A-Za-z]|\\(?:alpha|beta|gamma))\s*\}|\s+[A-Za-z](?![A-Za-z]))", None),
     ("cond-prob", MATH, r"P\s*\(\s*[^()$]*?\\mid" + _END + r"|P\s*\(\s*[A-Z]\s*\|\s*[A-Z]\s*\)", None),
     ("max-min", MATH, r"\\(?:max|min)" + _END, None),
@@ -311,6 +328,51 @@ SCOPE_WORDS = [
     (r"崩壊定数", PHYS, "半減期の式"),
 ]
 
+# 教科書の用語と違う言い方。右の語が要領・解説・教科書の資料にあり，左の語がどこにも無いことを確かめたものだけを置く
+# （出典は references/term-sources.md）。どれも WARN で，問題文にある語は出さない。正しい同義語がある語は入れない
+TERMS = [
+    (MATH, r"判定式|識別式", "判別式"), (MATH, r"首項|始項", "初項"), (MATH, r"終項", "末項"), (MATH, r"補事象", "余事象"),
+    (MATH, r"対遇", "対偶"), (MATH, r"根と係数の関係", "解と係数の関係"), (MATH, r"二?重根(?!号)", "重解"), (MATH, r"実根", "実数解"),
+    (MATH, r"虚根", "虚数解"), (MATH, r"微係数", "微分係数"), (MATH, r"変極点|曲率点", "変曲点"), (MATH, r"区間求積法", "区分求積法"),
+    (MATH, r"(?:はさみうち|挟み撃ち)の定理", "はさみうちの原理"), (MATH, r"幾何数列", "等比数列"), (MATH, r"算術数列", "等差数列"),
+    (MATH, r"信用区間", "信頼区間"), (MATH, r"無効仮説", "帰無仮説"), (MATH, r"因子定理", "因数定理"), (MATH, r"弧度数法", "弧度法"),
+    (MATH, r"角度法", "度数法"), (MATH, r"余弦の定理|コサイン(?:の)?定理", "余弦定理"), (MATH, r"正弦の定理|サイン(?:の)?定理", "正弦定理"), (MATH, r"数学帰納法", "数学的帰納法"),
+    (MATH, r"純粋虚数", "純虚数"), (MATH, r"有理数化", "有理化"), (MATH, r"分部積分", "部分積分"), (MATH, r"法ベクトル", "法線ベクトル"),
+    (PHYS, r"垂直効力|垂直反力|法線力", "垂直抗力"), (PHYS, r"静摩擦力", "静止摩擦力"), (PHYS, r"静摩擦係数", "静止摩擦係数"),
+    (PHYS, r"(?:運動|すべり|滑り)摩擦力", "動摩擦力"), (PHYS, r"(?:運動|すべり|滑り)摩擦係数", "動摩擦係数"), (PHYS, r"(?:ばね|バネ)(?:係数|常数)", "ばね定数"),
+    (PHYS, r"求心力", "向心力"), (PHYS, r"求心加速度", "向心加速度"), (PHYS, r"機械(?:的)?エネルギー", "力学的エネルギー"),
+    (PHYS, r"電動力", "起電力"), (PHYS, r"感応起電力", "誘導起電力"), (PHYS, r"感応電流", "誘導電流"), (PHYS, r"内抵抗|内在抵抗", "内部抵抗"),
+    (PHYS, r"ローレンス力", "ローレンツ力"), (PHYS, r"実行値|有効値", "実効値"), (PHYS, r"限界角", "臨界角"), (PHYS, r"質量欠[陥如]", "質量欠損"),
+    (PHYS, r"束縛エネルギー", "結合エネルギー"), (PHYS, r"臨界振動数", "限界振動数"), (PHYS, r"半衰期|半減時間|半減周期", "半減期"),
+    (PHYS, r"仕事係数", "仕事関数"), (PHYS, r"回析格子", "回折格子"), (PHYS, r"[定恒]温変化", "等温変化"), (PHYS, r"[開管]口補正", "開口端補正"),
+    (PHYS, r"垂直投げ上げ", "鉛直投げ上げ"), (PHYS, r"斜め投射", "斜方投射"), (PHYS, r"水平投げ(?!上)", "水平投射"), (PHYS, r"慣性の力", "慣性力"),
+    (PHYS, r"ガス定数", "気体定数"), (PHYS, r"屈折係数", "屈折率"), (PHYS, r"全内部反射", "全反射"), (PHYS, r"等電圧面", "等電位面"), (PHYS, r"磁場密度", "磁束密度"), (PHYS, r"モル数", "物質量"),
+]
+# 1字だけ違う語を書き違いとみる用語（どれも上の資料にあるもの）と，1字違いでも別の正しい語
+NEAR_TERMS = {
+    "math": "因数定理 余弦定理 正弦定理 加法定理 二項定理 数学的帰納法 階差数列 等比数列 等差数列 無限等比級数 区分求積法 置換積分 部分積分 不定積分 "
+            "微分係数 標準偏差 標準正規分布 信頼区間 帰無仮説 対立仮説 有意水準 相関係数 四分位範囲 必要十分条件 反復試行 相加平均 相乗平均 "
+            "位置ベクトル 法線ベクトル 媒介変数 複素数平面 常用対数 自然対数",
+    "physics": "垂直抗力 静止摩擦力 静止摩擦係数 動摩擦係数 万有引力 重力加速度 向心加速度 力学的エネルギー 運動エネルギー 位置エネルギー 内部エネルギー "
+               "結合エネルギー 断熱変化 気体定数 電気容量 電気素量 電気力線 内部抵抗 合成抵抗 磁束密度 誘導起電力 自己誘導 相互誘導 "
+               "回折格子 開口端補正 限界振動数 仕事関数 質量欠損 光電効果 固有振動数 斜方投射 水平投射 等速円運動 ローレンツ力 反発係数",
+}
+NEAR_OK = set("個数定理 乗法定理 多項定理 三項定理 素数定理 倍数定理 整数定理 階乗数列 階比数列 接線ベクトル 垂線ベクトル 直線ベクトル 定数積分 重複試行 一定積分 "
+              "振動エネルギー 波動エネルギー 外部エネルギー 体積変化 温度変化 電気抵抗 外部抵抗 電気総量 電気力学 電気分量 電束密度 電流密度 反射係数 水平投影 静電誘導 "
+              "電磁誘導 静止摩擦角 回転エネルギー 固有角振動数 断面変化 微分積分 積分積分 等速度運動 発電エネルギー 化学的エネルギー 光学的エネルギー "
+              "正接定理 圧電効果 熱電効果 水平入射 水平照射 磁荷密度 磁極密度".split())
+# 用語の取り違えの疑い。(科目, 空白を除いた本文の正規表現, なぜか)。値か条件が同じ文にあり，それだけで食い違うと分かるものだけ
+MIXUPS = [
+    (MATH, r"度数法(?:に|で)(?:直|表|変換|換算|なお)[^。°]{0,40}\\?(?:π|pi)(?![^。]{0,12}°)", "π で表すのは弧度法"),
+    (MATH, r"導関数(?:の値)?(?:は|が)?[fgh]'\(-?\d+(?:\.\d+)?\)|x=-?\d+における(?:[fghy](?:\(x\))?の)?導関数", "$x$ の1つの値での値は微分係数（導関数は $x$ の関数）"),
+    (MATH, r"排反(?![^。]*(?:でな|ではな|≠))[^。+和]{0,30}(?:積で|の積|積の法則|[かけ掛]け(?:合わせ|て)|P\([A-Z]\)[×·]?P\([A-Z]\))", "積で計算するのは独立な試行（排反なら和）"),
+    (MATH, r"互いに独立(?!で(?:は)?な|な試行)[^。]{0,10}。?[^。]{0,30}(?:和の法則|加法定理|確率の和|足し合わせ|P\([A-Z]∪[A-Z]\)=P\([A-Z]\)\+P\([A-Z]\)(?!-))", "同時に起こらないことは排反（和で計算するのは排反なとき）"),
+    (PHYS, r"体積(?:が|は|を)?一定(?:に|で|の|な|である|であり|だ|なので|に保|保|た|って|れ|から|ので|，|,|ま){0,6}[^。，,、・と→]{0,10}(?:定圧変化|等圧変化)(?!と|や|で(?:は|も)な|より|に比)", "体積が一定なら定積変化"),
+    (PHYS, r"圧力(?:が|は|を)?一定(?:に|で|の|な|である|であり|だ|なので|に保|保|た|って|れ|から|ので|，|,|ま){0,6}[^。，,、・と→]{0,10}(?:定積変化|等積変化)(?!と|や|で(?:は|も)な|より|に比)", "圧力が一定なら定圧変化"),
+    (PHYS, r"温度(?:が|は|を)?一定[^。，,、・と→]{0,14}断熱変化(?!と|や|で(?:は|も)な|より)", "温度が一定なら等温変化"),
+    (PHYS, r"熱の(?:出入り|やりとり)(?:が|は)な[^。，,、・と→]{0,14}等温変化(?!と|や|で(?:は|も)な|より)", "熱の出入りがなければ断熱変化"),
+]
+
 # 作業メモ（地の文）
 MEMO = [
     (r"検算(?:する|して|した|より|：|:|す)|[（(]確認[:：]|(?:^|。)確認[:：]", "memo"),
@@ -338,7 +400,7 @@ def message(why, fix):
 class Doc:
     """答案を，数式・地の文・コード・問題文の引用に分けて持つ。"""
 
-    def __init__(self, text, problem=None):
+    def __init__(self, text, problem=None, subj="physics"):
         self.findings = []
         self.code_wrapped = False
         self.problem = problem or ""
@@ -367,7 +429,11 @@ class Doc:
                      for s, e, kind, body in self.segments]
         self.prose, self.prose_pos = norm_prose(self.clean, self.segments)
         self.all_math = "\n".join(m.s for m in self.math)
-        self.bare = bare_math(self.math_mask)
+        self.bare = bare_math(self.clean, self.math_mask, self.segments, subj)
+
+        self.linear, self.linear_pos = _linear(self.clean, self.segments, self.math)
+        keep = [i for i, c in enumerate(self.linear) if c not in " 　*" and (c != "\n" or self.linear[i - 1:i] != "\n")]
+        self.flat, self.flat_pos = "".join(self.linear[i] for i in keep), [self.linear_pos[i] for i in keep]      # 空白を除いた形
 
     def line_of(self, offset):
         return bisect_right(self.starts, offset)
@@ -385,6 +451,42 @@ class Doc:
         a = bisect_right(self.prose_pos, start - 1)
         b = bisect_right(self.prose_pos, end - 1)
         return self.prose[max(0, a - before):a], self.prose[b:b + after]
+
+
+def _linear(text, segments, maths):
+    """本文を，数式と地の文の区別をなくした1本の文字列にする。数式は正規化した形，地の文は全角・上付き・下付きをならした形。"""
+    out, pos, i, n = [], [], 0, len(text)
+    seg = {s: (e, m) for (s, e, _k, _b), m in zip(segments, maths)}
+
+    def put(chars, at):
+        out.append(chars)
+        pos.extend([at] * len(chars))
+
+    while i < n:
+        if i in seg:
+            e, m = seg[i]
+            put(" ", i)
+            for k, c in enumerate(m.s):
+                put(c, m.at(k))
+            put(" ", e - 1)
+            i = e
+            continue
+        c = text[i]
+        for marks, head in (("⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿˣ", "^{"), ("₀₁₂₃₄₅₆₇₈₉", "_{")):
+            if c in marks:
+                j = i
+                while j < n and text[j] in marks:
+                    j += 1
+                put(head + text[i:j].translate(_SUP) + "}", i)
+                i = j
+                break
+        else:
+            if c == "・" and 0 < i < n - 1 and text[i - 1].isascii() and text[i + 1].isascii() and text[i - 1].isalpha() and text[i + 1].isalpha():
+                c = "·"
+            put({"−": "-", "–": "-", "′": "'", "≈": "≒", "⋅": "·", "≥": "≧", "≤": "≦", "，": "，", "．": "。"}.get(c)
+                or (c if c in CIRCLED else unicodedata.normalize("NFKC", c)), i)
+            i += 1
+    return "".join(out), pos
 
 
 def _one_line(text, limit=60):
@@ -700,29 +802,108 @@ class Math:
 
 
 _SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿˣ₀₁₂₃₄₅₆₇₈₉", "0123456789-nx0123456789")
-_BARE_RUN = re.compile(r"[A-Za-z0-9 .+\-−–×÷·⋅*=≒≈≦≧≤≥<>/^_()（）√πθλωαβ∫∂∞'′½¼⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿˣ₀₁₂₃₄₅₆₇₈₉|]{3,}")
+_BARE_CHARS = r"A-Za-z0-9 .+\-−–×÷·⋅*=≒≈≦≧≤≥<>≠/^_()（）\[\]{}√πα-ωΔΣΩμ∫∂∞'′!°½¼⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿˣ₀₁₂₃₄₅₆₇₈₉|…⋯"
+# 行をまたぐのは，次の行が等号で始まるときだけ
+_BARE_RUN = re.compile(r"(?:[" + _BARE_CHARS + r"]|(?<=\d),(?=\d{3}(?!\d))|\n[ \t　]*(?=[=≒≈]))+")
+_U1 = r"(?:[kmcnpμMGh]?(?:mol|min|Hz|Pa|eV|Wb|rad|cal|Wh|[mgsAKNJWCVΩFHTL])|h|atm)(?:[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+|\^-?\d|\^\{-?\d\})?"
+_BARE_UNIT = re.compile(r"(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹)…]) +(" + _U1 + r"(?: ?[·⋅] ?" + _U1 + r"|/" + _U1 + r"|/\(" + _U1 + r"(?: ?[·⋅] ?" + _U1 + r")*\))*|°C|℃)(?![A-Za-z0-9_(′'₀-₉])")
 
 
-def bare_tex(run):
-    """数式の記号を使わずに書いた式を TeX の形に直す。5C3 → {}_{5}C_{3}，x³ → x^{3}，sin x → \\sin x，½ → \\frac{1}{2}"""
+def bare_tex(run, units="all"):
+    """数式の記号を使わずに書いた式を TeX の形に直す。5C3 → {}_{5}C_{3}，x³ → x^{3}，sin x → \\sin x，½ → \\frac{1}{2}，
+    3.0 m/s² → 3.0\\mathrm{m/s^{2}}（units="long" なら，文字と紛れない2文字以上の単位だけ）"""
+    run = run.replace("（", "(").replace("）", ")")
+    math_only = units == "long"
+    if units == "all" and not re.match(r"[^=≒≈]*[A-Za-zα-ωΔΣΩμ]", run):
+        units = "long"      # 6.0=(2.0+1.0) V の V は，単位とも速さの文字とも読める
+    run = _BARE_UNIT.sub(lambda k: k.group() if units == "long" and len(re.findall(r"[A-Za-zμΩ]", k.group(1))) < 2
+                         and (math_only or k.group(1) in ("V", "T") or run[k.start() - 1] in ")）")
+                         else r"\mathrm{" + k.group(1) + "}", run)
+    run = re.sub(r"(?<![\^_A-Za-z]){", r"\{", run) if not re.search(r"\\mathrm|[\^_]\{", run) else run
+    run = re.sub(r"(?<=\\\{)([^{}]*)}", r"\1\}", run)
     run = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿˣ]+", lambda k: "^{" + k.group().translate(_SUP) + "}", run)
     run = re.sub(r"[₀₁₂₃₄₅₆₇₈₉]+", lambda k: "_{" + k.group().translate(_SUP) + "}", run)
-    run = run.replace("½", r"\frac{1}{2}").replace("¼", r"\frac{1}{4}").replace("√", r"\surd ").replace("（", "(").replace("）", ")")
-    run = re.sub(r"\^\((-?\w+)\)", r"^{\1}", run)
-    run = re.sub(r"\^(-?\d+|[a-z])", r"^{\1}", run)
+    run = run.replace("½", r"\frac{1}{2}").replace("¼", r"\frac{1}{4}")
+    for _ in range(run.count("√(")):
+        i = run.find("√(")
+        depth = 0
+        for j in range(i + 1, len(run)):
+            depth += (run[j] == "(") - (run[j] == ")")
+            if not depth:
+                run = run[:i] + r"\sqrt{" + run[i + 2:j] + "}" + run[j + 1:]
+                break
+        else:
+            break
+    run = re.sub(r"√ ?(\d+(?:\.\d+)?|[a-zπ](?![a-z]))", r"\\sqrt{\1}", run).replace("√{", r"\sqrt{").replace("√\\{", r"\sqrt\{").replace("√", r"\surd ")
+    run = re.sub(r"\^\(([^()=]+)\)", r"^{\1}", run)
+    run = re.sub(r"\^(-?\d+(?:\.\d+)?|[a-z])", r"^{\1}", run)
     run = re.sub(r"(?<![A-Za-z0-9.])(\d+) ?([CP]) ?(\d+)(?![\d.])", r"{}_{\1}\\mathrm{\2}_{\3}", run)
+    run = re.sub(r"_(\d+|[A-Za-z]+)", r"_{\1}", run)
+    run = re.sub(r"(?<![A-Za-z{\\])([A-Za-z])(\d+)(?![\d.])", r"\1_{\2}", run)
     run = re.sub(r"(?<![A-Za-z\\])(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|log|lim)(?![A-Za-z])", r"\\\1", run)
     return run.replace("*", "×")
 
 
-def bare_math(mask):
-    """地の文に書かれた式（v = dx/dt，sin x ≒ x − x³/6 など）。関係記号を含むまとまりだけを拾う。"""
+def _balanced(s):
+    """端に余った括弧を外す。それでも対にならなければ None。"""
+    for _ in range(3):
+        depth, low, last_open = 0, 0, []
+        for i, c in enumerate(s):
+            if c in "（([":
+                last_open.append(i)
+            elif c in "）)]":
+                if not last_open:
+                    low = i + 1
+                    break
+                last_open.pop()
+        if low:
+            if s[low:].strip():
+                return None
+            s = s[:low - 1]
+        elif last_open:
+            if s[:last_open[0]].strip():
+                s = s[:last_open[0]]
+            else:
+                s = s[last_open[0] + 1:]
+        else:
+            return s
+    return None
+
+
+def bare_math(text, mask, segments, subj="physics"):
+    """地の文に書かれた式（v = dx/dt，sin x ≒ x − x³/6 など）。関係記号を含むまとまりだけを，途中で切らずに拾う。
+
+    まとまりの隣が数式（$…$）や，読めない記号・「余り」なら，そちらの端の項は式の一部かもしれないので捨てる。"""
     out = []
+    edges = {e for _s, e, _k, _b in segments}
+    heads = {s for s, _e, _k, _b in segments}
     for m in _BARE_RUN.finditer(mask):
-        if re.search(r"[=≒≈]", m.group()) and re.search(r"[A-Za-z0-9]", m.group()):
-            obj = Math(bare_tex(m.group()), m.start(), m.start(), m.end(), "bare")
-            obj.pos = [m.start()] * max(1, len(obj.s))
-            obj.raw = m.group().strip()
+        run, start = m.group(), m.start()
+        lead = re.match(r"\s*(?:-\s+(?=\S)|(?:[(（]\d{1,2}[)）]|\d{1,2}\.)\s+(?=\S))*", run)
+        run, start = run[lead.end():], start + lead.end()
+        if not re.search(r"[=≒≈]", run) or not re.search(r"[A-Za-z0-9]", run):
+            continue
+        parts = re.split(r"( {3,})", run)      # 3つ以上の空白は，数式を隠した跡か，式を並べた区切り
+        pos = start
+        for k, piece in enumerate(parts):
+            here, pos = pos, pos + len(piece)
+            if not re.search(r"[=≒≈]", piece):
+                continue
+            end = here + len(piece)
+            body = _balanced(piece.rstrip())
+            if body is None:
+                continue
+            shift = piece.find(body)
+            a, b = here + shift, here + shift + len(body)
+            left = re.sub(r"[ \t]+$", "", text[max(0, a - 40):a])
+            right = text[b:b + 40].lstrip(" \t）)")
+            near = len(text[:a].rstrip(" \t"))
+            cut_l = near in edges or bool(re.search(r"[A-Za-z0-9)）] ?[:：]$|[∠△⊥∥→%％≡∽∪∩⌊⌋⟨⟩|,問第]$", left)) and not left.endswith("，")
+            nxt = b + len(text[b:]) - len(text[b:].lstrip(" \t"))
+            cut_r = nxt in heads or bool(re.match(r"余り|あまり|[:：](?= ?[A-Za-z0-9(])|[∠△⊥∥→%％≡∽∪∩⌊⌋⟨⟩]", right))
+            obj = Math(bare_tex(body, "all" if subj == "physics" else "long"), a, a, b, "bare")
+            obj.pos = [a] * max(1, len(obj.s))
+            obj.raw, obj.cut = body.strip(), (cut_l, cut_r)
             out.append(obj)
     return out
 
@@ -1158,7 +1339,10 @@ class Eval:
             power = self.group().v
             if power == -1:
                 raise Unknown("逆関数")
+        group = self.peek("(")
         x = self.arg()
+        while name == "log" and group and self.peek("("):       # \log_{2}(x-1)(x+1) は積の対数
+            x *= self.paren("(").v
         key = "\\" + name + self.s[start:self.i].replace("{", "").replace("}", "")
         if key in self.approx:
             return Q(self.approx[key] ** power)
@@ -1318,13 +1502,14 @@ def chains(m):
 
 
 def _tidy(expr):
-    expr = expr.strip()
+    expr = re.sub(r"(?:\\mu|μ) ?\\mathrm\{(?=[A-ZsmgΩ])", r"\\mathrm{μ", expr.strip())      # \mu\mathrm{F} は μF
     expr = re.sub(r"[\[(](" + _UNIT_RUN.pattern + r")[\])]$", r"\1", expr)
     expr = re.sub(r"(?<=.)\((?=[^()]*[=<>≦≧≠])[^()]*\)$", "", expr)
     return expr.rstrip(".。")
 
 
-_LIT = re.compile(r"(-?)(\d+)(?:\.(\d+))?(?:×10\^\{(-?\d+)\})?(⋯?)")
+_TEN = r"×10(?![\d.^!(){}\[\]×·÷+\-/a-zπ√])"      # 指数を省いた 1.0×10（2桁）
+_LIT = re.compile(r"(-?)(\d+)(?:\.(\d+))?(?:×10\^\{(-?\d+)\}|(" + _TEN + r"))?(⋯?)")
 
 
 def literal(expr):
@@ -1335,7 +1520,8 @@ def literal(expr):
     rest = expr[m.end():]
     if rest and not _UNIT_RUN.fullmatch(rest):
         return None
-    whole, frac, exp = m.group(2), m.group(3), int(m.group(4) or 0)
+    ten = bool(m.group(5)) and (m.group(3) is not None or bool(rest) and len(m.group(2)) == 1)
+    whole, frac, exp = m.group(2), m.group(3), int(m.group(4) or ten)
     if frac is not None:
         ulp = 10.0 ** (-len(frac))
         digits = len((whole + frac).lstrip("0"))
@@ -1343,7 +1529,21 @@ def literal(expr):
         zeros = len(whole) - len(whole.rstrip("0")) if whole.strip("0") else 0
         ulp = 10.0 ** zeros
         digits = None if zeros else len(whole.lstrip("0"))
-    return ulp * 10.0 ** exp, frac is not None or bool(m.group(4)), bool(m.group(5)), digits, unit_text(rest) if rest else ""
+    return ulp * 10.0 ** exp, frac is not None or bool(m.group(4)) or ten, bool(m.group(6)), digits, unit_text(rest) if rest else ""
+
+
+_HALF = re.compile(r"\\frac\{[1-9]\}\{[2-9]\}|\(?[1-9]/[2-9]\)?(?!\d)|2(?=\\pi)")
+
+
+_DIVISOR = r"(?<=[/÷])(\d+(?:\.\d+)?×10\^\{-?\d+\}(?:" + _UNIT_RUN.pattern + r")?)"       # ÷5.0×10^{14} は1つの数で割る
+
+
+def _all_units(expr):
+    """式の中の数が全部，単位を持っているか（1/2 などの係数と指数は除く）。"""
+    s = re.sub(r"(\d)×10\^\{-?\d+\}", r"\1", expr)
+    s = re.sub(r"[\^_]\{[^{}]*\}", "", _HALF.sub("", s))
+    s = re.sub(r"\d+(?:\.\d+)?\)*(?:" + _UNIT_RUN.pattern + ")", "", s)
+    return not re.search(r"\d", s) and "℃" not in expr and "°" not in expr
 
 
 _DEFAULT_APPROX = [
@@ -1351,7 +1551,7 @@ _DEFAULT_APPROX = [
     {r"\pi": 3.14, r"\sqrt{2}": 1.414, r"\sqrt{3}": 1.732, r"\sqrt{5}": 2.236},
     {r"\pi": 3.142, r"\sqrt{2}": 1.4, r"\sqrt{3}": 1.7, r"\sqrt{5}": 2.2},
 ]
-_DENIED = re.compile(r"矛盾|不合理|成り立た|不適|満たさ|偽|あり得|ありえ|反する|反して|ではない|でない|とならない|等しくない|異なる|誤り")
+_DENIED = re.compile(r"矛盾|不合理|成り立た|不適|満たさ|偽|あり得|ありえ|反する|反して|ではない|でない|とならない|等しくない|異なる|誤り|はず|解はない|解なし|解は?存在しない|解(?:を|は)?(?:も|持)たない")
 _ASSUMED = re.compile(r"仮に|誤って|誤答")
 
 
@@ -1390,13 +1590,15 @@ class Checker:
     def _bare(self):
         """数式の記号を使わず，地の文に書いた計算（2×1.18×0.60≒1.41 など）。"""
         out = []
-        pat = re.compile(r"(?<![A-Za-z0-9.,+\-−×÷=≒/^_)）$◇])[0-9(（√π](?:[0-9.×÷+\-−=≒≈()（）√π/²³^½ ]|(?<=\d)[CP](?=\d)|(?<=\d),(?=\d{3}(?!\d))|\*(?!\*))*[=≒≈] ?[-−]?[0-9](?:[0-9.]|,(?=\d{3}(?!\d)))*(?:/[0-9]+)?(?:×10[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)?(?![A-Za-z(（×÷+\-−/^²³$√π◇0-9.])")
-        for m in pat.finditer(self.doc.math_mask):
-            if not re.search(r"[×÷+\-−/√π²³^CP½]", re.split("[=≒≈]", m.group())[0].lstrip("-−")):      # 「問1=10点」は計算でない
-                continue
-            obj = Math(bare_tex(m.group()), m.start(), m.start(), m.end(), "bare")
-            obj.pos = [m.start()] * max(1, len(obj.s))
-            out += [(obj, c) for c in chains(obj)]
+        for m in self.doc.bare:
+            found = chains(m)
+            for k, c in enumerate(found):
+                if m.cut[0] and k == 0:
+                    c = c[1:] and [(None,) + c[1][1:]] + c[2:]
+                if m.cut[1] and k == len(found) - 1:
+                    c = c[:-1]
+                if len(c) > 1:
+                    out.append((m, c))
         return out
 
     def value(self, expr, approx=None, shift=None, env=None):
@@ -1416,6 +1618,8 @@ class Checker:
         if rel == "=":      # 等号なら，末尾の 0 は上から2桁までを有効とみる（20 は 22 を丸めた値ではない）
             la, lb = (x and (min(x[0], abs(k) * 10.0 ** max(0, len(_LIT.match(e).group(2)) - 2)),) + x[1:]
                       if x and x[3] is None and not _LIT.match(e).group(4) else x for x, e, k in ((la, A, sa), (lb, B, sb)))
+        if rel == "≒" and la and lb and la[1] and (lb[1] or self.subj == "physics"):
+            return 0.5 * (la[0] + lb[0]) * (1 + 1e-9)
         tol = 0.0
         for lit, other in ((lb, la), (la, lb)):
             if lit and (lit[1] or rel == "≒" or self.subj == "physics"):
@@ -1436,6 +1640,16 @@ class Checker:
         return [(qa.v, qb.v, 1.0, 1.0), (qa.si, qb.si, ra, rb), (qa.v, qb.si, 1.0, rb), (qa.si, qb.v, ra, 1.0)]
 
     def judge(self, A, rel, B, final):
+        hit = self._judge(A, rel, B, final)
+        if hit:
+            whole = r"^(-?[^+\-/]*/\d+(?:\.\d+)?)(" + _UNIT_RUN.pattern + r")$"      # π/2 rad/s は (π/2) rad/s とも読む
+            for p, to in ((_DIVISOR, r"(\1)"), (whole, r"(\1)\2")):
+                A2, B2 = re.sub(p, to, A), re.sub(p, to, B)
+                if (A2, B2) != (A, B) and not self._judge(A2, rel, B2, final):
+                    return None
+        return hit
+
+    def _judge(self, A, rel, B, final):
         """合えば None。合わなければ (規則, 左の値, 右の値)。読めなければ None。"""
         first = None
         for approx in self.modes:
@@ -1447,6 +1661,8 @@ class Checker:
             la, lb = literal(A), literal(B)
             if la and lb and la[4] and lb[4] and qa.dims != qb.dims and rel in "=≒":
                 return None if {(0, 1, 0, 0, 0, 0), (2, 1, -2, 0, 0, 0)} == {qa.dims, qb.dims} else ("unit-equation", qa.v, qb.v)
+            if lb and lb[4] and not la and qa.dims is not None and qa.dims != qb.dims and rel in "=≒" and _all_units(A):
+                return "unit-equation", qa.v, qb.v
             if rel in "=≒":
                 if any(abs(a - b) <= self._tol(a, b, rel, A, B, sa, sb) for a, b, sa, sb in self._pairs(qa, qb)):
                     if approx == self.modes[0] and lb and abs(qa.v - qb.v) > 1e-12 * abs(qb.v):
@@ -1469,7 +1685,12 @@ class Checker:
         for expr, q in ((A, qa), (B, qb)):
             if expr is B and literal(B):
                 continue
-            for num in set(re.findall(r"\d+(?:\.\d+)?", expr)) & set(self.rounded):
+            nums = set(re.findall(r"\d+(?:\.\d+)?", expr))
+            if self.subj == "physics" and literal(B) and literal(B)[1]:      # 3桁以上の小数は，書かれていなくても丸めた値かもしれない
+                kept = {n for n in nums if "." in n and len(n.replace(".", "").lstrip("0")) >= 3}
+            else:
+                kept = set()
+            for num in nums & (set(self.rounded) | kept):
                 half = 0.5 * 10.0 ** (-len(num.split(".")[1])) if "." in num else 0.5
                 try:
                     slack += max(abs(self.value(expr, None, {num: sg * half}).v - q.v) for sg in (1, -1))
@@ -1550,7 +1771,7 @@ class Checker:
 
     def derivative(self):
         defs = {}
-        given = Doc(self.doc.problem)
+        given = Doc(self.doc.problem, None, self.subj)
         for m, chain in [(None, c) for k in given.math for c in chains(k)] + self.chains:
             if len(chain) < 2 or chain[1][0] != "=":
                 continue
@@ -1605,7 +1826,7 @@ class Checker:
             if self.names(A) | self.names(B) != {x} or A.replace(" ", "") == x:
                 continue
             gap = self.doc.prose[bisect_right(self.doc.prose_pos, m.end - 1):bisect_right(self.doc.prose_pos, m2.start - 1)]
-            if not self._THEN.fullmatch(gap):
+            if not self._THEN.fullmatch(gap) or self.doc.prose_at(m.start, m.end)[0].endswith("または"):
                 continue
             values = [sol[1][1]] + [c[0][1] for c in cs2[1:] if len(c) == 1]
             for v in values:
@@ -1619,6 +1840,93 @@ class Checker:
                     if abs(a - b) > (0.05 if "." in v else 1e-6) * max(1.0, abs(a), abs(b)):
                         self.doc.add("root", self.doc.line_of(m2.start), _show(x) + "=" + _show(v.replace("±", sign)) + " を "
                                      + _show(A) + "=" + _show(B) + " に代入")
+
+    def _numbers(self, chain_list):
+        """x=1, -4 や x=(7±5)/4 の形の鎖から {文字: [(値, 末位の半分), …]}。"""
+        out, name, where = {}, None, None
+        for m, c in chain_list:
+            if m is not where:
+                name, where = None, m
+            if len(c) == 1 and name:
+                expr = c[0][1]
+            elif len(c) > 1 and c[-1][0] in ("=", "≒") and len(self.names(c[0][1])) == 1 and c[0][1].replace(" ", "") in self.names(c[0][1]):
+                name, expr = c[0][1].replace(" ", ""), c[-1][1]
+            else:
+                name = None
+                continue
+            for sign in (("+", "-") if "±" in expr else ("",)):
+                try:
+                    q = self.value(expr.replace("±", sign))
+                except (Unknown, OverflowError, ZeroDivisionError, ValueError, RecursionError, IndexError):
+                    continue
+                lit = literal(expr)
+                half = 0.5 * lit[0] * (abs(q.si / q.v) if q.v else 1.0) if lit and (lit[1] or c[-1][0] == "≒") else 0.0
+                out.setdefault(name, []).append((q.si if self.subj == "physics" else q.v, half))
+        return out
+
+    def solutions(self):
+        """答の値を，元の方程式と，答案の中の連立方程式に代入する。"""
+        doc = self.doc
+        lines = _answer_lines(doc)
+        final = [(m, c) for m, c in self.chains if doc.line_of(m.start) in lines]
+        if not final:
+            last = max((doc.line_of(m.start) for m, c in self.chains if not re.match(r"\s*[（(]?(?:検算|確認|たとえば|例えば)", doc.line_text(doc.line_of(m.start))) and len(c) == 2 and not self.names(c[1][1])), default=0)
+            final = [(m, c) for m, c in self.chains if doc.line_of(m.start) == last]
+        if not final:
+            return
+        values = self._numbers(final)
+        given = Doc(doc.problem, None, self.subj)
+        asked = [c for k in given.math + given.bare for c in chains(k)]
+        line = doc.line_of(final[0][0].start)
+
+        def gap(A, B, env, slack):
+            try:
+                a, b = (self.value(re.sub(_DIVISOR, r"(\1)", e), env=dict(self.env, **env)) for e in (A, B))
+            except (Unknown, OverflowError, ZeroDivisionError, ValueError, RecursionError, IndexError):
+                return None
+            a, b = (a.si, b.si) if self.subj == "physics" else (a.v, b.v)
+            return abs(a - b) > slack * max(1e-300 if self.subj == "physics" else 1.0, abs(a), abs(b)), abs(a - b)
+
+        # 1文字の方程式
+        sources = [c for c in asked if len(c) == 2 and c[1][0] == "=" and len(self.names(c[0][1]) | self.names(c[1][1])) == 1]
+        if not (len(sources) == 1 and re.search(r"方程式|解け|解を", doc.problem)) or re.search(r"連立|不等式", doc.problem):
+            sources = []
+            for m, c in self.chains:
+                before, after = doc.prose_at(m.start, m.end, 8, 8)
+                if len(c) == 2 and c[1][0] == "=" and m.kind != "bare" and (before.endswith("方程式") and re.match(r"の(?:実数)?解|を解", after)):
+                    sources.append(c)
+        if len(sources) == 1 and self.subj == "math":
+            A, B = sources[0][0][1], sources[0][1][1]
+            x = next(iter(self.names(A) | self.names(B)), None)
+            for v, half in values.get(x, []) if x and A.replace(" ", "") != x else []:
+                bad = gap(A, B, {x: v}, 0.05 if half else 1e-6)
+                if bad and bad[0]:
+                    doc.add("root", line, "{}={:.6g} を {}={} に代入".format(_show(x), v, _show(A), _show(B)), why="答の値を元の方程式に代入しても成り立たない")
+            middle = self._numbers(self.chains).get(x, []) if x and x not in values and A.replace(" ", "") != x else []
+            tried = [gap(A, B, {x: v}, 0.02) for v, _h in middle]
+            if tried and all(t and t[0] for t in tried):
+                doc.add("root", line, "{}={}".format(_show(A), _show(B)), why="求めた {} の値が，どれも元の方程式を満たさない".format(_show(x)))
+        # 2文字以上の関係式。どの文字も答案の中で1つの値だけをとるときに限る
+        single = {k: v[0] for k, v in values.items() if len(v) == 1}
+        for k, vs in self._numbers(self.chains).items():
+            if k in single and any(abs(v - single[k][0]) > 0.05 * max(abs(v), abs(single[k][0])) for v, _h in vs):
+                del single[k]
+        for c, m in [(c, None) for c in asked] + [(c, m) for m, c in self.chains]:
+            for (_r, A, _p, *_), (rel, B, _q, *_t) in zip(c, c[1:]):
+                names = self.names(A) | self.names(B)
+                if rel != "=" or len(names) < 2 or not names <= set(single) or (m and self.denied(m)):
+                    continue
+                env = {k: single[k][0] for k in names}
+                base = gap(A, B, env, 0.02)
+                if not base or not base[0]:
+                    continue
+                room = 0.0
+                for k in names:
+                    moved = gap(A, B, dict(env, **{k: single[k][0] + single[k][1]}), 0.02)
+                    room += abs(moved[1] - base[1]) if moved else base[1]
+                if base[1] > 1.5 * room:
+                    doc.add("root", line, "{}={} に答の値を代入".format(_show(A), _show(B)), why="答の値を答案の関係式に代入しても成り立たない")
+                    return
 
     def lhopital(self):
         """lim A/B = lim A'/B' の形を，値で見分ける。"""
@@ -1746,15 +2054,19 @@ _QTY = {
     "加速度": "m/s^2", "速さ": "m/s", "速度": "m/s", "質量": "kg", "周期": "s", "振動数": "Hz", "波長": "m", "張力": "N",
     "垂直抗力": "N", "抗力": "N", "摩擦力": "N", "弾性力": "N", "重力": "N", "浮力": "N", "合力": "N", "向心力": "N", "運動量": "kg·m/s",
     "力積": "N·s", "仕事率": "W", "電力": "W", "仕事": "J", "エネルギー": "J", "熱量": "J", "圧力": "Pa", "体積": "m^3",
+    "熱容量": "J/K", "比熱": "J/(g·K)", "定積モル比熱": "J/(mol·K)", "定圧モル比熱": "J/(mol·K)", "モル比熱": "J/(mol·K)", "角速度": "rad/s",
+    "角振動数": "rad/s", "崩壊定数": "/s", "電力量": "J", "重さ": "N", "阻止電圧": "V", "仕事関数": "J", "限界振動数": "Hz", "限界波長": "m",
+    "半減期": "s", "内部抵抗": "Ω", "抵抗率": "Ω·m", "密度": "kg/m^3", "力": "N", "面積": "m^2", "断面積": "m^2", "電場": "N/C", "リアクタンス": "Ω",
+    "自己インダクタンス": "H", "相互インダクタンス": "H", "静電容量": "F", "合成容量": "F", "遠心力": "N", "万有引力": "N", "静電気力": "N", "張力の和": "N",
     "絶対温度": "K", "電流": "A", "電圧": "V", "電位差": "V", "電位": "V", "起電力": "V", "電気量": "C", "電荷": "C", "抵抗値": "Ω",
     "合成抵抗": "Ω", "電気容量": "F", "磁束密度": "T", "磁束": "Wb", "電場の強さ": "N/C", "ばね定数": "N/m", "力のモーメント": "N·m",
     "物質量": "mol", "高さ": "m", "距離": "m", "変位": "m", "振幅": "m", "時間": "s", "時刻": "s", "長さ": "m", "張力の大きさ": "N",
 }
 _RATIO_ASKED = re.compile(r"効率|屈折率|係数を|何倍|比を|比は|比の値|割合|倍率")
 _QTY_RE = re.compile(r"(?<![一-龠])答?(?:初|重力|平均の?|最大の?|相対|静電|運動|位置|力学的|内部|消費|誘導|合成)?(" + "|".join(sorted(_QTY, key=len, reverse=True)) + r")(?:の大きさ|の強さ)?◇?(?:は|が|=|:|：)?$")
-_NO_UNIT = re.compile(r"率|係数|比|効率|屈折|倍|番号|本数|個数|回数|質量数|指数|何番目|次数|割合|桁|枚|有効数字|反射の法則|sin|cos|tan")
+_NO_UNIT = re.compile(r"率|係数|比|効率|屈折|倍|番号|本数|個数|回数|質量数|指数|何番目|次数|割合|桁|枚|有効数字|反射の法則|sin|cos|tan|[μηen]◇?(?:の|は|=|$)")
 _UNIT_AFTER = re.compile(
-    r"^[\[(]?(?:[kmcnpμMGhT]?(?:mol|min|Hz|Pa|eV|Wb|rad|cal|Wh|[mgsAKNJWCVΩFHTLhtu])(?![A-Za-z])|℃|°|度|倍|回|個|本|番|秒|分|時間|メートル|センチ|キロ|ニュートン|ジュール|ワット|%|パーセント|桁|者|乗|次|つ|:|/|×|\+|-)")
+    r"^[\[(]?(?:[kmcnpμMGhT]?(?:mol|min|Hz|Pa|eV|Wb|rad|cal|Wh|[mgsAKNJWCVΩFHTLhtu])(?![A-Za-z])|℃|°|度|倍|回|個|本|番|秒|分|時間|年|日|週|メートル|センチ|キロ|ニュートン|ジュール|ワット|%|パーセント|桁|者|乗|次|つ|:|/|×|\+|-)")
 
 
 def _check_methods(doc, subj):
@@ -1771,6 +2083,10 @@ def _check_methods(doc, subj):
         if subj not in subjects or re.search(pattern, problem_math):
             continue
         for m in doc.math + doc.bare:
+            if rid == "congruence" and "mod" not in m.s and re.search(r"triangle|△", m.s + doc.text[max(0, m.start - 4):m.start]):
+                continue        # 三角形の合同
+            if rid == "iff" and not _one_way(m.s):
+                continue
             for hit in re.finditer(pattern, m.s):
                 add(rid, doc.line_of(m.at(hit.start())), m.raw[:60], fix)
     for rid, subjects, pattern in METHOD_PROSE:
@@ -1795,6 +2111,82 @@ def _check_methods(doc, subj):
                 continue
             seen.add((hit.group(), ln))
             doc.add("scope-word", ln, doc.line_text(ln), fix=fix, why="「{}」は高校の教科書の本文にない解法・用語の疑い".format(hit.group()))
+
+
+_KANJI = r"[一-龠々]"
+_KANA = r"[ァ-ヶー]"
+
+
+def _near_patterns(subj, cache={}):
+    """用語の1字を，同じ種類の別の字に替えた形に当たる正規表現。"""
+    if subj not in cache:
+        cache[subj] = []
+        for term in NEAR_TERMS[subj].split():
+            head, tail = (_KANJI if re.match(_KANJI, c) else _KANA for c in (term[0], term[-1]))
+            forms = [re.escape(term[:i]) + "(?!" + c + ")" + (_KANJI if re.match(_KANJI, c) else _KANA) + re.escape(term[i + 1:])
+                     for i, c in enumerate(term) if re.match(_KANJI + "|" + _KANA, c)]
+            cache[subj].append((term, re.compile("(?<!" + head + ")(?:" + "|".join(forms) + ")(?!" + tail + ")")))
+    return cache[subj]
+
+
+def _one_way(s):
+    """⇔ の前後で，2乗・根号・文字の分母の数が変わり，条件も添えていないか（逆が成り立つとは限らない変形）。"""
+    def shape(x):
+        return x.count("^{2}") > 0, r"\sqrt" in x, bool(re.search(r"\\frac\{[^{}]*\}\{[^{}]*[a-z]", x))
+    parts = s.split("⇔")
+    return not re.search(r"\\mathrm\{[A-Z]{2}\}", s) and any(a.strip() and shape(a) != shape(b) and not re.search(r"[≧>≠]-?\d", b) and not (a.strip().endswith("=0") and b.strip().endswith("=0"))
+               for a, b in zip(parts, parts[1:]))
+
+
+def _check_terms(doc, subj):
+    """教科書の用語と違う言い方と，用語の取り違え。"""
+    asked = re.sub(r"\s", "", doc.problem)
+    seen, known = set(), set(" ".join(NEAR_TERMS.values()).split()) | NEAR_OK
+
+    def add(word, right, at):
+        if word not in seen and word not in asked:
+            seen.add(word)
+            ln = doc.line_of(doc.prose_pos[at])
+            doc.add("term", ln, doc.line_text(ln), why="「{}」は，調べた教科書の資料に無い言い方".format(word), fix="教科書では「{}」".format(right))
+
+    for subjects, pattern, right in TERMS:
+        if subj in subjects:
+            for m in word_re(pattern).finditer(doc.prose):
+                add(m.group(), right, m.start())
+    for term, rx in _near_patterns(subj):
+        for m in rx.finditer(doc.prose):
+            if m.group() not in known:
+                add(m.group(), term, m.start())
+    f, given = doc.flat, _flat(doc.problem)
+    found = [(re.search(p, f), why) for subjects, p, why in MIXUPS if subj in subjects and not re.search(p, given)]
+    if subj == "math":
+        for word, kind, other, right in (("公比", "等差数列", "等比数列", "公差"), ("公差", "等比数列", "等差数列", "公比")):
+            if kind in given + f and other not in given + f:
+                found.append((re.search(word, f), "{}では「{}」".format(kind, right)))
+        found += _condition_mixup(f)
+    for m, why in found:
+        if m:
+            ln = doc.line_of(doc.flat_pos[m.start()])
+            doc.add("term-mixup", ln, doc.line_text(ln), fix=why)
+
+
+def _condition_mixup(f):
+    """「p ⇒ q は真，q ⇒ p は偽」と調べておきながら，必要条件と十分条件を逆に言っていないか。"""
+    arrow, truth = r"(?:\\Rightarrow|⇒|→|⟹)", {}
+    for m in re.finditer(r"(?<![A-Za-z])([a-z])" + arrow + r"([a-z])(?![A-Za-z])[^。真偽]{0,12}?(真|偽)", f):
+        truth.setdefault((m.group(1), m.group(2)), set()).add(m.group(3))
+    out = []
+    for m in re.finditer(r"(?<![A-Za-z])([a-z])は([a-z])(?:である|となる)?ための(必要|十分)条件(?:である|だ)?(?:が|けれど|。|，|,|で(?:あって|あり))", f):
+        go, back = truth.get((m.group(1), m.group(2))), truth.get((m.group(2), m.group(1)))
+        if m.group(3) == "必要" and go == {"真"} and back == {"偽"} or m.group(3) == "十分" and go == {"偽"} and back == {"真"}:
+            out.append((m, "$p\\Rightarrow q$ だけが真なら $p$ は十分条件，$q\\Rightarrow p$ だけが真なら $p$ は必要条件"))
+    return out
+
+
+def _flat(text):
+    segs = _math_segments(text)[0]
+    maths = [Math(b, s, s, e, k) for s, e, k, b in segs]
+    return re.sub(r"[\s　*]", "", _linear(text, segs, maths)[0])
 
 
 def _refused(prose, end):
@@ -1896,18 +2288,22 @@ def _check_logic(doc, subj):
         return
     known = mathtext + "\n" + "\n".join(norm_tex(b)[0] for _s, _e, _k, b in _math_segments(doc.problem)[0])
     solving = re.search(r"方程式|不等式|解け|を解く|解は", both)
-    if solving and re.search(r"\\log ?_\{[^{}]*\}(?:\([^()]*[a-z]|[a-z|])", known) and "真数" not in prose and doc.math \
-            and not re.search(r">0|0<|[a-z]>-?\d|\d<[a-z]", mathtext):
-        m = next((x for x in doc.math if re.search(r"\\log ?_", x.s)), doc.math[0])
-        doc.add("log-domain", doc.line_of(m.start), m.raw[:60])
+    logs = r"log_?(?:\{[^{}]*\}|\d)?(?:\([^()]*[a-z]|[a-z|])"
+    if solving and re.search(logs, _flat(doc.problem) + "\n" + doc.flat) \
+            and not re.search(r"真数(?:条件|は|が)?(?:◇?で?)?(?:が|は)?(?:正|0より|条件)|真数条件|代入(?:して|すると)(?:確|、|，)|満たす", prose) \
+            and not re.search(r">0|0<|[a-z]>-?\d|\d<[a-z]", doc.flat):
+        m = re.search(logs, doc.flat)
+        ln = doc.line_of(doc.flat_pos[m.start()]) if m else 1
+        doc.add("log-domain", ln, doc.line_text(ln))
     m = re.search(r"相加平均|相加[・,，と]?相乗|AM-GM", prose)
     if m and re.search(r"最小|最大", both) and "等号" not in prose:
         doc.add("am-gm-equality", at(m), doc.line_text(at(m)))
-    m = re.search(r"両辺(?:を|は[^。]{0,16}?)?(?:それぞれ)?(?:2乗|平方)(?:して|する|すると|し|し,)", prose)
-    if m and solving and re.search(r"\\sqrt\{[^{}]*[a-z]", known) and re.search(r"(?<![A-Za-z])x=|解", mathtext + prose) \
-            and not re.search(r"代入|満た|確かめ|適さ|適する|不適|十分|同値|0以上|負でない|ともに正|証明", prose) and "⇔" not in mathtext \
-            and not re.search(r"≧0|0≦", mathtext):
-        doc.add("square-check", at(m), doc.line_text(at(m)))
+    m = re.search(r"両辺(?:を|は[^。]{0,16}?)?(?:それぞれ)?(?:2乗|平方)", doc.flat)
+    root = r"\\sqrt\{[^{}]*[a-z]|√\(?\d*[a-z]"
+    if m and re.search(r"方程式|不等式|解け|を解く", both) and re.search(root, _flat(doc.problem) + doc.flat) and re.search(r"(?<![A-Za-z])x=|解", doc.flat) \
+            and not re.search(r"代入|満た|確かめ|適さ|適する|適し|不適|十分|同値|0以上|負でない|ともに正|証明|⇔|⟺|\\iff|[≧>]0|0[≦<]|[a-z][≧>]-?\d|合わ", doc.flat):
+        ln = doc.line_of(doc.flat_pos[m.start()])
+        doc.add("square-check", ln, doc.line_text(ln))
     for m in re.finditer(r"両辺を◇(?:\([^()]*\))?で(?:割|除)", prose):
         start = doc.prose_pos[m.start() + 3]
         x = next((k.s.strip() for k in doc.math if k.start == start), "")
@@ -1923,6 +2319,68 @@ def _check_logic(doc, subj):
     if re.search(r"必要十分条件|条件を求め|範囲を求め", doc.problem):
         for m in re.finditer(r"(?:であれば|ならば)(?:よい|十分)", prose):
             doc.add("sufficient", at(m), doc.line_text(at(m)))
+
+
+def _check_steps(doc):
+    """決まった形の抜け。書く一言か確かめが，本文のどこにも無いときだけ出す。"""
+    f, asked = doc.flat, _flat(doc.problem)
+
+    def add(m, why, fix):
+        ln = doc.line_of(doc.flat_pos[m.start()])
+        doc.add("missing-step", ln, doc.line_text(ln), why=why, fix=fix)
+
+    m = re.search(r"S_\{?n\}?-S_\{?n-1\}?", f)
+    if m and not re.search(r"(?<![A-Za-z_{])n=1(?![\d^])|[a-z]_\{?1\}?=S_\{?1", f):
+        add(m, "$a_{n}=S_{n}-S_{n-1}$ は $n\\geqq 2$ のときの式で，$n=1$ の場合が見当たらない", "$a_{1}=S_{1}$ を求め，同じ式で表せるかを書く")
+    m = re.search(r"n=k(?:のとき)?(?:[,，、と]|および)+(?:n=)?k\+1[^。]{0,30}仮定", f)
+    if m and not re.search(r"(?<![A-Za-z_{])n=2(?![\d^])|n=1[,，、と]2", f):
+        add(m, "$n=k,\\ k+1$ を仮定しているのに，$n=2$ の確かめが見当たらない", "出発点として $n=1$ と $n=2$ の両方を確かめる")
+    sub = r"(?:(?:\d+|[a-z])\^\{?-?[a-z]\}?|\\?(?:sin|cos)(?:\\?[a-zθ]+)|[a-z]\^\{?2\}?)"
+    m = re.search(sub + r"=([a-zA-Z])(?:と(?:お|す|置)|[,，]?とお)", f) or re.search(r"(?<![A-Za-z_])([a-zA-Z])=" + sub + r"と(?:お|す|置)", f)
+    if m and re.search(r"最大|最小|値域|方程式|不等式|範囲", asked):
+        t = m.group(1)
+        if not re.search(r"(?<![A-Za-z])" + t + r"[<>≦≧]|[<>≦≧]" + t + r"(?![A-Za-z])|\|" + t + r"\||" + t + r"(?:は|が)(?:正|0以上|負でない)|" + t + r"のとりうる", f):
+            add(m, "置き換えた文字 ${}$ の範囲が見当たらない".format(t), "置き換えた直後に範囲を書き（$2^{x}=t$ なら $t>0$），その範囲で考える")
+    m = re.search(r"(?<![A-Za-z0-9}^_)])([a-hkmp-s])x\^\{?2\}?[^。，]{0,30}(?:[<>≦≧]0|=0)", asked)
+    if m and re.search(r"すべての|任意の|つねに|常に|実数解", asked) and not re.search(r"[2二]次(?:方程式|不等式|関数)|放物線|" + m.group(1) + r"(?:≠|>|<)0|0でない", asked):
+        a = m.group(1)
+        if not re.search(r"(?<![A-Za-z\d])" + a + r"(?:=|≠)0|2次(?:方程式|不等式|式)でない", f) and f:
+            add(re.search("(?=.)", f), "$x^{{2}}$ の係数 ${0}$ が 0 の場合が見当たらない".format(a), "${0}=0$ の場合を分けて調べる".format(a))
+    if "恒等式" in asked:
+        m = re.search(r"x=-?\d+(?:[,，、]-?\d+)*(?:を|と)?(?:それぞれ)?(?:(?:両辺|与式|等式|これ|①)に)?(?:代入|とおく|とする)|x=-?\d+のとき", f)
+        if m and not re.search(r"逆に|展開|係数|整理|確かめ|確認|十分|同値|実際|異なる[^。]{0,8}個", f):
+            add(m, "数値を代入して求めた値は必要条件で，逆の確かめが見当たらない", "求めた値で等式が恒等式になることを，展開するか次数と代入した個数で示す")
+    if re.search(r"極(?:大|小)?値", asked) and "定数" in asked:
+        m = re.search(r"f'\(-?[\da-z]+\)=(?:[^。，=]*=)?0", f)
+        if m and re.search(r"極(?:大|小)?値[^。]{0,24}(?:とる|もつ|持つ)", asked) and not re.search(r"増減|逆に|符号|前後|f''|確かに[^。]{0,24}極", f) \
+                and f:
+            add(m, "$f'(a)=0$ は極値をとるための必要条件で，求めた値で極値をとることの確かめが見当たらない", "求めた値を入れて $f'(x)$ の符号の変化（増減表）を示す")
+    elif re.search(r"極(?:大|小)?値", asked):
+        m = re.search(r"[fy]'(?:\(x\))?=0", f)
+        if m and not re.search(r"増減|符号|前後|[fy]''|表|↗|arrow|負から正|正から負|[<>]0|0[<>]", f):
+            add(m, "$f'(x)=0$ だけでは極値と決まらず，符号の変化が見当たらない", "増減表か，その前後での $f'(x)$ の符号を書く")
+    if "帰納法" in asked + f:
+        m = re.search(r"n=k[^。]{0,40}仮定", f)
+        if m and not re.search(r"(?<![A-Za-z_{])n=\d+(?![\d^])|n=n_", f):
+            add(m, "数学的帰納法の出発点（$n=1$ など最初の場合）の確かめが見当たらない", "最初の $n$ で成り立つことを先に示す")
+    if "軌跡" in asked and re.search(r"∠[A-Z]P[A-Z]=90|\\angle ?[A-Z]P[A-Z]=90", asked):
+        if not re.search(r"除[いくか]|ただし|異なる|≠|一致", f) and f:
+            add(re.search("(?=.)", f), "角が定まらない点（$\\mathrm{P}$ が $\\mathrm{A}$，$\\mathrm{B}$ と一致する点）の扱いが見当たらない", "その点を軌跡から除く")
+    if re.search(r"整数|自然数", asked):
+        m = re.search(r"(\d+)の(?:正の)?約数", f)
+        if m and re.search(r"\([^()]*[a-z][^()]*\)\([^()]*[a-z][^()]*\)=-?\d+", f) and not re.search(r"負|正|[<>≦≧]|=-\d|-\d+[,，]|±", f):
+            add(m, "負の約数の組の扱いが見当たらない", "負の約数も調べるか，正の約数だけでよい理由（値の範囲）を書く")
+    if re.search(r"\\vec|ベクトル|→|↑", asked + f):
+        m = re.search(r"係数(?:を|が|は)(?:それぞれ)?(?:比較|くらべ|比べ|等し)|係数どうし|[2２二](?:通り|つ)の(?:表し方|式|表現)を(?:見)?(?:比べ|くらべ|比較)", f)
+        if m and not re.search(r"平行でな|[1一]次独立|同(?:一|じ)平面上にな|同(?:一|じ)直線上にな", f):
+            add(m, "ベクトルの係数を比べる前に，$\\vec{a}$ と $\\vec{b}$ が平行でないことの断りが見当たらない",
+                "「$\\vec{a}\\neq\\vec{0}$，$\\vec{b}\\neq\\vec{0}$ で，$\\vec{a}$ と $\\vec{b}$ は平行でないから」と書く")
+    for m in re.finditer(r"(?<![\d.])(\d+)(?:\([a-z][^()=]*\)|[a-z])=-?(\d+)(?:\([^()=]*[a-z][^()=]*\)|[a-z])", f):
+        a, b = int(m.group(1)), int(m.group(2))
+        if a > 1 and b > 1 and math.gcd(a, b) == 1 and re.search(r"の倍数|割り切れ|整数[a-z]を用い", f[m.end():]) and "整数" in asked + f \
+                and "互いに素" not in f:
+            add(m, "${}$ と ${}$ が互いに素であることの断りが見当たらない".format(a, b), "「${}$ と ${}$ は互いに素であるから」と書いてから倍数とする".format(a, b))
+            break
 
 
 def _check_gauss(doc, checker):
@@ -1953,7 +2411,7 @@ def _answer_lines(doc):
     for i, l in enumerate(doc.lines, 1):
         if re.match(r"^\s*(?:-{3,}|#{1,6}\s)", l):
             inside = False
-        if ANSWER_RE.match(l) or re.match(r"^\s*(?:\*\*)?\s*(?:答え?)\s*[:：　 ]", l):
+        if ANSWER_RE.match(l) or re.match(r"^\s*(?:\*\*)?\s*(?:答え?\s*[:：　 .．。]|[（(]答え?[)）])", l):
             inside = True
             empty = not re.sub(r"^\s*\*\*[^*]*\*\*|答え?|[:：　 ]", "", l)     # 「**答**」だけの行なら，次の段落が答
         elif inside and (re.match(r"^\s*\*\*", l) or not l.strip() and not empty):
@@ -1991,9 +2449,6 @@ def _check_quantities(doc, checker):
                 u = re.match(r"^[\[(]?((?:[A-Za-zμΩ]+\d?(?:[·/](?=[A-Za-z(]))?)+)", tail)
                 unit = re.sub(r"(?<=[A-Za-z])(\d)", r"^\1", u.group(1)) if u and _UNIT_AFTER.match(tail) else ""
             parsed = parse_unit(unit) if unit else None
-            if qty and parsed and len(cs) == 1 and parsed[1] != parse_unit(_QTY[qty.group(1)])[1] and parsed[1] != _NODIM \
-                    and qty.group(1) not in ("高さ", "長さ"):     # グラフの縦・横の長さは別の量を表す
-                doc.add("unit-quantity", ln, "{}：{}".format(qty.group(1), unit))
             zero = not re.search(r"[1-9]", _LIT.match(expr).group())
             has_unit = bool(unit) or bool(_UNIT_AFTER.match(tail)) or r"\mathrm" in expr or r"\text" in expr
             named = re.search(r"(?:は|が|=|:|：)$", clause) and qty
@@ -2001,8 +2456,6 @@ def _check_quantities(doc, checker):
                 if ln in answers and (lit[1] and not ratio or named) and not (len(cs) > 1 and r"\mathrm" in m.s) or (named and re.match(r"^(?:である|となる|。)", tail)):
                     if not (chain[0][1].startswith(("e", "n", "\\mu", "\\eta")) and len(chain) > 1):
                         doc.add("unit-missing", ln, (clause + _show(expr))[-50:])
-            if ln in answers and lit[3] and (parsed or has_unit) and not zero:
-                measured.append((lit[3], ln, _show(expr), lit[1]))
     for ln in sorted(answers):
         a = doc.starts[ln - 1]
         i, j = bisect_right(doc.prose_pos, a - 1), bisect_right(doc.prose_pos, a + len(doc.lines[ln - 1]) - 1)
@@ -2010,23 +2463,197 @@ def _check_quantities(doc, checker):
         for hit in re.finditer(r"(?<![\d.◇A-Za-z(^])(\d+(?:\.\d+)?)(×10)?(?![\d.◇])", line):
             rest, clause = line[hit.end():] + "。", re.split(r"[。,，、;]", line[:hit.start()])[-1]
             num = hit.group(1)
-            digits = len(num.replace(".", "").lstrip("0"))
-            if hit.group(2) or not digits:
+            if hit.group(2) or not num.strip("0."):
                 continue
-            unit = re.match(r"^[\[(]?[kmcnμMGh]?(?:mol|Hz|Pa|eV|Wb|[mgsAKNJWCVΩFHTL])(?![A-Za-z])", rest)
-            if unit and not (("." not in num) and num.endswith("0")):
-                measured.append((digits, ln, num + rest[:6], "." in num))
-            elif "." in num and not ratio and not _UNIT_AFTER.match(rest) and not _NO_UNIT.search(clause + rest[:6]):
+            if "." in num and not ratio and not _UNIT_AFTER.match(rest) and not _NO_UNIT.search(clause + rest[:6]):
                 doc.add("unit-missing", ln, line[:50])
-    spec = {int(x) for x in re.findall(r"有効数字(?:は|を)?([1-9])(?:桁|けた|ケタ)", norm_prose(doc.problem, [])[0])}
-    if not any(x[3] for x in measured):
+
+
+_NUM = r"\d+(?:\.\d+)?(?:×10\^(?:\{-?\d+\}|-?\d)|×10(?![\d.^×·÷]))?"
+_PLAIN_UNIT = r"(?:(?<=\s)|(?=/s|[A-Za-zμΩ]{2}|[A-Za-z]/[a-z]|[℃Ω]))(?:/(?=s))?" + _U1 + r"(?: ?· ?" + _U1 + r"|/" + _U1 + r"|/\(" + _U1 + r"(?: ?· ?" + _U1 + r")*\))*(?![A-Za-z0-9_'])"
+_ANY_UNIT = r"(?:[\[(]?(?:" + _UNIT_RUN.pattern + r")[\])]?|" + _PLAIN_UNIT + ")"
+_MEASURE = re.compile(r"(?:約|およそ|-|\s)*(" + _NUM + r")\s*(" + _ANY_UNIT + r")\s*(?:\([^=]*|[。.])?")
+_SYMBOL = r"(?:\\(?:lambda|omega|nu|rho|varepsilon|varphi|theta|mu|Delta ?[A-Za-z]) ?|Δ[A-Za-z]|[A-Za-zα-ω])(?:_(?:\{[^{}]*(?:\{[^{}]*\})?[^{}]*\}|[A-Za-z0-9]+)|\d(?!\d|\.))?'*"
+_QTY_HEAD = r"(?<![一-龠々ァ-ヶー])(?:初|重力|平均の?|最大の?|相対|静電|運動|位置|力学的|内部|消費|誘導|合成|終端)?(" + "|".join(sorted(_QTY, key=len, reverse=True)) \
+    + r")(?:の(?:大きさ|強さ|値|最大値|最小値|変化量?|増加量|減少量|和))?"
+_BODY = r"[^ぁ-んァ-ヶ一-龠。，、；;,\n]*"
+_QTY_IS = re.compile(_QTY_HEAD + r"(?:\s*\([^()\n]*\))?\s*(?:" + _SYMBOL + r")?\s*(?:(?:は|が)[，,、]?|=|≒|[:：]|(?=\d))\s*(" + _BODY + "(?:約" + _BODY + ")?)")
+_QTY_SYMBOL = re.compile(_QTY_HEAD + r"\s*を?\s*(" + _SYMBOL + r")(?![A-Za-z(_{\d'/^])\s*(?=[^A-Za-z\s]|$)")
+# 式の形から決まる量。A=…=3.0 J の … に，この形の文字式があるとき，結果の単位と比べる
+_FORMULAS = [(re.compile(p), u) for p, u in (
+    (r"mc(?:Δ|\\Delta ?)(?:T|t)|[IV]{2}t|I\^\{2\}Rt|Pt|mgh|\\frac\{1\}\{2\}(?:mv|kx|CV)\^\{2\}|\(?1/2\)?(?:mv|kx|CV)\^\{2\}|½(?:mv|kx|CV)\^\{2\}"
+     r"|(?:nR|p|P)(?:Δ|\\Delta ?)[TV]|h\\nu|hν|hc/(?:λ|\\lambda)", "J"),
+    (r"Fv|[IV]{2}|I\^\{2\}R|W/t|\\frac\{W\}\{t\}", "W"), (r"BS", "Wb"), (r"vBl|vBL|Blv", "V"), (r"ma|mg|[kK]x|IB[lL]|qE|qvB|evB", "N"),
+    (r"(?:v/(?:λ|\\lambda)|\\frac\{v\}\{\\lambda\}|1/T|\\frac\{1\}\{T\})", "Hz"), (r"1/f|\\frac\{1\}\{f\}|λ/v", "s"), (r"v/f|\\frac\{v\}\{f\}|vT", "m"),
+    (r"(?:F|mg)/x|\\frac\{(?:F|mg)\}\{x\}", "N/m"), (r"F/S|mg/S|\\frac\{(?:F|mg)\}\{S\}", "Pa"), (r"mv|F(?:Δ|\\Delta ?)t", "N·s"), (r"CV", "C"), (r"V/R|\\frac\{V\}\{R\}", "A"), (r"V/I|\\frac\{V\}\{I\}", "Ω"),
+    (r"V/d|\\frac\{V\}\{d\}", "V/m"), (r"g\\sin ?(?:\\theta ?|\d+°)", "m/s^2"))]
+# 文字だけで決まる量の範囲。物理でその文字が表しうる量を全部並べ，どれとも違う単位のときだけ出す
+_LETTERS = {k: {parse_unit(u)[1] for u in v.split()} for k, v in {
+    "a": "m/s^2 m Pa·m^6/mol^2", "k": "N/m J/K N·m^2/C^2 rad/m N·s/m", "v": "m/s V", "λ": "m /s kg/m W/(m·K)", "f": "Hz m N", "ω": "rad/s", "ν": "Hz", "B": "T", "Φ": "Wb m V", "P": "W Pa N·s N",
+    "Q": "J C m^3/s", "I": "A N·s W/m^2 kg·m^2", "W": "J N W", "U": "J V", "K": "J Pa N/m", "F": "N F C/mol", "V": "V m^3 m/s", "R": "Ω m J/(mol·K) N W/m^2", "C": "F J/K J/(mol·K) J/(g·K)",
+    "T": "s K N J T", "E": "V/m J V Pa", "t": "s K m", "q": "C J J/kg", "p": "Pa N·s", "ρ": "kg/m^3 Ω·m kg/m C/m^3"}.items()}
+_LETTER_FORMS = {r"\\lambda": "λ", r"\\omega": "ω", r"\\nu": "ν", r"\\Phi": "Φ", r"\\rho": "ρ", "φ": "Φ"}
+
+
+def _dims(unit):
+    parsed = parse_unit(unit_text(unit) if "\\" in unit else unit.strip("[]() ") if unit.count("(") != unit.count(")") else unit.strip("[] "))
+    return parsed and parsed[1]
+
+
+def _measures(body):
+    """A=B=2.0 m の形の body から，1つの数と単位だけの項の (単位の文字列, 次元) を取り出す。"""
+    out = []
+    for piece in re.split(r"[=≒→]|\\to ", body):
+        m = _MEASURE.fullmatch(piece.strip()) if not re.match(r"\s*1\s*/", piece) else None
+        d = _dims(m.group(2)) if m else None
+        if d is not None:
+            out.append((m.group(2), d))
+    return out
+
+
+def _check_units(doc):
+    """量の名前と，名前を付けた文字から決まる次元を，書いた単位の次元と比べる。"""
+    text, seen = re.sub(r"→(?=[^→\n。，;=]*=)", ";", doc.linear), set()     # 「… → v=3.0 m/s」は別の式の始まり
+    problem = _linear(doc.problem, _math_segments(doc.problem)[0],
+                      [Math(b, s, s, e, k) for s, e, k, b in _math_segments(doc.problem)[0]])[0]
+
+    def add(at, label, unit):
+        ln = doc.line_of(doc.linear_pos[at])
+        if (ln, label) not in seen:
+            seen.add((ln, label))
+            doc.add("unit-quantity", ln, "{}：{}".format(label, _show(unit)))
+
+    def wrong(found, want):
+        """単位が1つも合わなければ，最後の単位。rad だけは角速度と合わない。"""
+        bad = [(u, d) for u, d in found if d != want]
+        if not found or len(bad) < len(found) or bad[-1][1] == _NODIM and want != (0, 0, -1, 0, 0, 0):
+            return None
+        return bad[-1][0]
+
+    for m in _QTY_IS.finditer(text):
+        name = m.group(1)
+        if name in ("高さ", "長さ") or re.search(r"(?:秒|時間|分|長さ|面積|体積|個)(?:あたり|当たり|間)[^。，]{0,14}$|毎秒[^。，]{0,8}$|グラフ|目盛", text[max(0, m.start() - 24):m.start()]):
+            continue        # グラフの縦・横の長さは別の量を表す
+        unit = wrong(_measures(m.group(2)), parse_unit(_QTY[name])[1])
+        if unit:
+            add(m.start(1), name, unit)
+    # 量の名前と文字の対応（周期 T）。1つの文字が1種類の量だけを表すときに，T=… の単位を見る
+    table = {}
+    for src in (problem, text):
+        for m in _QTY_SYMBOL.finditer(src):
+            key = re.sub(r"[ {}]", "", m.group(2))
+            table.setdefault(key, {})[parse_unit(_QTY[m.group(1)])[1]] = m.group(1)
+    for m in re.finditer(r"(?<![A-Za-z_}\\\dα-ω^)'])((?:Δ|\\Delta ?)?" + _SYMBOL + r")\s*[=≒](" + _BODY + ")", text):
+        if re.search(r"(?:[/×·÷+*(-]|\d)\s*$", text[:m.start()]):
+            continue
+        key, found = re.sub(r"[ {}]", "", m.group(1)), _measures(m.group(2))
+        names = table.get(key, {})
+        if len(names) == 1:
+            (want, name), = names.items()
+            unit = wrong(found, want)
+            if unit:
+                add(m.start(1), "{} {}".format(name, _show(m.group(1))), unit)
+                continue
+        letter = re.sub(r"_.*$|\d+$|'+$|^(?:Δ|\\Delta ?)", "", key)
+        letter = _LETTER_FORMS.get(letter, letter)
+        if found and not names and letter in _LETTERS and all(d not in _LETTERS[letter] for _u, d in found) and found[-1][1] != _NODIM:
+            add(m.start(1), _show(m.group(1)), found[-1][0])
+    for m in re.finditer(r"[^ぁ-んァ-ヶ一-龠。，、；;,\n]*", text):
+        pieces = re.split(r"[=≒→]", m.group())
+        found = _measures(m.group()) if len(pieces) > 1 else []
+        if not found:
+            continue
+        for piece in pieces[:-1]:
+            unit = next((wrong(found, parse_unit(u)[1]) for rx, u in _FORMULAS if rx.fullmatch(re.sub(r"\s", "", re.sub(r"_(?:\{[^{}]*\}|\w)|'", "", piece)))), None)
+            if unit:
+                add(m.start(), _show(piece.strip()), unit)
+        # 1つの等式の中で，単位つきの数の単位が違う量になっている（間に単位のない数があってもよい）
+        if len({d for _u, d in found}) > 1 and not any("eV" in u or u.strip("\\mathr{} ") in ("u", "kg", "g") for u, _d in found):
+            add(m.start(), _show(pieces[0].strip()), " と ".join(sorted({u.strip() for u, _d in found})))
+
+
+def _digits(num):
+    """有効数字の桁数。末尾が 0 の整数は決まらないので None。"""
+    head = num.split("×")[0]
+    if "." not in head and "×" not in num and head.endswith("0"):
+        return None
+    return len(head.replace(".", "").lstrip("0")) or None
+
+
+def _check_sigfig(doc):
+    """答の有効数字を，問題の指定か，与えられた数値の桁数の範囲と比べる。範囲の中なら，答どうしの桁が違っていても出さない。"""
+    problem = _linear(doc.problem, _math_segments(doc.problem)[0],
+                      [Math(b, s, s, e, k) for s, e, k, b in _math_segments(doc.problem)[0]])[0]
+    spec = {int(x) for x in re.findall(r"有効数字(?:は|を)?\s*([1-9])\s*(?:桁|けた|ケタ)", problem)}
+    given, high, loose = [], [], []
+    for m in re.finditer(r"(?<![\d.A-Za-z_{^])(" + _NUM + r")\s*(" + _ANY_UNIT + r"|℃|°C|°|度)?", problem):
+        if m.group(2) or "." in m.group(1):
+            d = _digits(m.group(1))
+            (high if d else loose).append(d or len(m.group(1)))
+            approx = re.search(r"(?:\\sqrt\{\d+\}|√\s*\d+|\\pi ?|π|log\S*|sin\S*|cos\S*|tan\S*)\s*[=≒]\s*$", problem[:m.start()])
+            if d and not approx and (d > 1 or "." in m.group(1) or "×" in m.group(1)):
+                given.append(d)
+    same = lambda x: re.sub(r"[ {}]", "", x)        # noqa: E731
+    given_text = {same(x) for x in re.findall(_NUM, problem)}
+    high = high or loose
+    answers, values = _answer_lines(doc), []
+    last = not answers      # 答の行が無ければ，本文で最後に求めた値だけを見る
+    if last:
+        answers = {i for i, l in enumerate(doc.lines, 1) if not re.match(r"\s*[（(]?(?:参考|補足|確認|検算|なお|単位)", l)}
+    for ln in sorted(answers):
+        a, b = doc.starts[ln - 1], doc.starts[ln - 1] + len(doc.lines[ln - 1])
+        i, j = bisect_right(doc.linear_pos, a - 1), bisect_right(doc.linear_pos, b - 1)
+        line, depth, inner = doc.linear[i:j], 0, []
+        for c in line:
+            depth += c == "("
+            inner.append(depth > 0)
+            depth = max(0, depth - (c == ")"))
+        for m in re.finditer(r"(?<![\d.A-Za-z_{^/×·+÷])(" + _NUM + r")(\s*" + _ANY_UNIT + r")?(?=\s*(.?))", line):
+            num, nxt = m.group(1), m.group(3)
+            if inner[m.start()] or nxt in tuple("=≒×·÷/+^\\") + ("-",) or same(num) in given_text or re.match(r"\s*[A-Za-z]", line[m.end():]):
+                continue
+            if m.group(2) is None and not re.search(r"[.×]", num):
+                continue
+            if re.search(r"(?:^|[^\d])\s*(?:人|個|回|本|番|年|日)", nxt):
+                continue
+            d = _digits(num)
+            if d:
+                values.append((d, ln, num + " " + _show((m.group(2) or "").strip()), bool(re.search(r"[.×]", num))))
+    if last:
+        values = [v for v in values if v[2].split(" ", 1)[1]][-1:]
+    if not any(v[3] for v in values):
         return
     if spec:
-        for d, ln, ex, _dec in measured:
+        for d, ln, ex, _dec in values:
             if d not in spec:
                 doc.add("sigfig", ln, ex, why="答の有効数字が {} 桁で，問題の指定（{} 桁）と違う".format(d, "・".join(map(str, sorted(spec)))))
-    elif len({x[0] for x in measured}) > 1:
-        doc.add("sigfig", measured[-1][1], "，".join("{}（{}桁）".format(x[2], x[0]) for x in measured[:4]))
+        return
+    listed = "，".join("{}（{}桁）".format(v[2], v[0]) for v in values[:4])
+    ds = [v[0] for v in values]
+    if not high:
+        if max(ds) - min(ds) >= (1 if not doc.problem else 2):
+            doc.add("sigfig", values[-1][1], listed, why="答どうしで有効数字の桁数が違う")
+        return
+    hi, lo = max(high), min(given) if given else 0
+    body = re.sub(r"\^\{-?\d+\}", "", doc.linear)     # 引き算を探すとき，指数の − を数えない
+    for d, ln, ex, dec in [] if last else values:
+        num = ex.split(" ")[0]
+        for m in re.finditer(r"(?<![\d.×·/÷)])((?:\d+\.\d+\s*(?:" + _ANY_UNIT + r")?\s*[+]\s*)+\d+\.\d+)\s*(?:" + _ANY_UNIT + r")?\s*=\s*" + re.escape(num) + r"(?![\d.])", doc.linear):
+            places = [len(x) for x in re.findall(r"\.(\d+)", m.group(1))]
+            if "×" not in num and len(num.partition(".")[2]) > min(places):
+                doc.add("sigfig", ln, ex, why="和の答が，末位のいちばん高い数値（小数第 {} 位）より細かい".format(min(places)))
+                return
+    few = [v for v in values if v[0] == 1 and not v[3] and v[2].split(" ", 1)[1]]
+    if not last and lo >= 2 and len(few) == 1 and len(values) >= 2 and all(v[3] and v[0] >= 2 for v in values if v not in few):
+        doc.add("sigfig", few[0][1], listed, why="答の1つだけ有効数字が1桁で，ほかの答や与えられた数値とそろわない")
+    for d, ln, ex, dec in values:
+        lead = ex.startswith("1")       # 1 で始まる数は，1桁多く残すことがある
+        if last and not (d >= hi + 2 or d == 1):     # 答の行が無ければ，はっきり違うときだけ
+            continue
+        if d >= hi + 2 or d == hi + 1 and not lead and (lo == hi or any(x <= hi for x in ds)):
+            doc.add("sigfig", ln, ex, why="答の有効数字が {} 桁で，与えられた数値（多くて {} 桁）より多い".format(d, hi))
+        elif dec and lo >= 2 and (d == 1 or d < lo - 1) and not re.search(r"\d[^=≒。，]{0,24}-\s*\d[^=≒。，]{0,24}[=≒]\s*" + re.escape(re.sub(r"\^\{-?\d+\}", "", ex.split(" ")[0])), body):
+            doc.add("sigfig", ln, ex, why="答の有効数字が {} 桁で，与えられた数値（少なくても {} 桁）より少ない".format(d, lo))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2039,11 +2666,11 @@ def _in_math(doc, off):
 def _check_spelling(doc, subj):
     seen = set()
     for rid, subjects, pattern, fix in SPELLING:
-        if subj not in subjects:
+        if subj not in subjects or RULES[rid][0] == "WARN" and re.search(pattern, doc.problem):
             continue
         for m in re.finditer(pattern, doc.clean):
             ln = doc.line_of(m.start())
-            if (rid, pattern, ln) in seen or (rid in ("cond-prob", "unknown-macro") and not _in_math(doc, m.start())):
+            if (rid, pattern, ln) in seen or ((rid == "unknown-macro" or rid == "cond-prob" and "\\mid" in m.group()) and not _in_math(doc, m.start())):
                 continue
             if rid == "unknown-macro" and re.search(r"\\(?:newcommand|def|DeclareMathOperator)\*?\s*\{?\s*" + re.escape(m.group(0)) + r"(?![A-Za-z])", doc.clean):
                 continue
@@ -2353,7 +2980,7 @@ def _check_prose(doc):
 
 def lint_text(text, subject, problem=None, fmt="md", course=None):
     """答案を検査して findings を返す。"""
-    doc = Doc(text, problem)
+    doc = Doc(text, problem, subject)
     if doc.code_wrapped:
         doc.add("code-wrap", 1, "```")
     for kind, pos in doc.delim_problems:
@@ -2368,15 +2995,20 @@ def lint_text(text, subject, problem=None, fmt="md", course=None):
     checker.arithmetic()
     checker.algebra()
     checker.roots()
+    checker.solutions()
     checker.taylor()
     if subject == "math":
         checker.derivative()
         checker.lhopital()
         _check_gauss(doc, checker)
+        _check_steps(doc)
         _check_course(doc, course_of(problem, course))
     else:
         _check_quantities(doc, checker)
+        _check_units(doc)
+        _check_sigfig(doc)
     _check_methods(doc, subject)
+    _check_terms(doc, subject)
     _check_logic(doc, subject)
     for rid in ("paren-delim", "desu-masu", "bullet", "iff", "congruence", "frac", "text-unit", "ineq", "scope-calculus"):
         _collapse(doc, rid)
@@ -2417,7 +3049,7 @@ def fix_text(text, subject, problem=None, fmt="md"):
     """書式を直した本文と，直した件数。コードと問題文の引用には触れない。"""
     total = 0
     for _ in range(4):
-        doc = Doc(text, problem)
+        doc = Doc(text, problem, subject)
         if doc.code_wrapped:
             return text, total
         edits = []
@@ -2748,10 +3380,11 @@ LIMITS = [
     (BOTH, "**問いとの食い違い。** 求めるものが違う，答が全部そろっていない，小問どうしや図と本文が合わない"),
     (BOTH, "**文字が要る計算。** 前に定めた関数や文字の値を代入した等式（$f(2)=5$，$v^{2}=2gh$ に数を入れた式など），1行目の文字式（定義か計算か区別できない）"),
     (MATH, "**読めない計算。** 複素数の計算，ベクトルや点の成分の組，集合と要素の個数，帯分数，途中を「…」で省いた式。値が求まらないときは何も出さない"),
-    (MATH, "**論理の中身。** 場合分けの漏れ，必要条件と十分条件の取り違え，証明の循環。検査が見るのは「真数」「等号」「逆に」などの語や式の有無だけ"),
+    (MATH, "**論理の中身。** 場合分けの漏れ，境界の値の扱い，証明の循環。検査が見るのは「真数」「等号」「逆に」「$n=1$ のとき」などの語や式の有無だけで，書いた確かめの中身は読まない"),
+    (BOTH, "**用語の取り違えの多く。** 正しい語どうしの取り違え（節と腹，静止摩擦と動摩擦，排反と独立など）は，値か条件が同じ文にあって食い違うときだけ出る。表に無い言い換えも出ない"),
     (MATH, "**結果だけを書いた範囲外の解法。** ロピタルの定理やテイラー展開で求めた値だけを，途中を書かずに示したもの"),
     (PHYS, "**力や向きの誤り。** はたらく力の数え落とし，符号と正の向きの食い違い，慣性力の入れ忘れ"),
-    (PHYS, "**文字式の次元。** 単位を見るのは数値の式と答だけ。℃ と K の換算も見ない"),
+    (PHYS, "**文字式の次元。** 単位を見るのは，数値の式と答，名前か決まった文字の付いた量だけ。℃ と K の換算も見ない"),
     (PHYS, "**有効数字の一部。** 末尾が 0 の整数（20 など）の桁数，途中で丸めすぎたこと"),
     (BOTH, "**検算の許容。** 丸めた値どうしの計算は末位の違いを許すので，それより小さい誤りは出ない"),
 ]
@@ -2770,10 +3403,14 @@ def rules_markdown(subject):
             if lv == level and subject in subjects and rid != "scope-word":
                 out.append("| {}{} | {} |".format(rid, "（--fix）" if rid in FIXABLE else "", esc(message(why, fix))))
         out.append("")
-    out += ["## 記号ごとの直し方（書式の symbol）", "", "| 書いたもの（正規表現） | 何に直すか |", "|---|---|"]
+    out += ["## 記号ごとの直し方（WARN の symbol など）", "", "| 検査 | 書いたもの（正規表現） | 何に直すか |", "|---|---|---|"]
     for rid, subjects, pattern, fix in SPELLING:
         if subject in subjects and fix:
-            out.append("| `{}` | {} |".format(esc(pattern), esc(fix)))
+            out.append("| {} | `{}` | {} |".format(rid, esc(pattern), esc(fix)))
+    out += ["", "## 教科書の言い方にそろえる用語（WARN の term。問題文にある語は出さない）", "",
+            "出典は数学のスキルの `references/term-sources.md`。この表のほかに，次の用語と1字だけ違う語も出す：" + "，".join(NEAR_TERMS[subject].split()) + "。", "",
+            "| 書いたもの（正規表現） | 教科書の言い方 |", "|---|---|"]
+    out += ["| `{}` | {} |".format(esc(pattern), right) for subjects, pattern, right in TERMS if subject in subjects]
     out += ["", "## 範囲外の解法の疑い（WARN の scope-word。問題文にある語は出さない）", "",
             "| 語（正規表現） | 代わりの書き方・照らすもの |", "|---|---|"]
     for pattern, subjects, fix in SCOPE_WORDS:

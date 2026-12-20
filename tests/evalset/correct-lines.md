@@ -20,7 +20,7 @@ $\displaystyle\int_1^2\frac{dx}{x(x+1)}=\log\frac43$
 $\displaystyle\pi\int_0^1 (x-x^2)^2dx=\frac{\pi}{30}$
 $\displaystyle\int_0^{2\pi}\sin^2\theta\,d\theta=\pi$
 $\Bigl[\dfrac{x^3}{3}\Bigr]_{1}^{2}=\dfrac{8}{3}-\dfrac{1}{3}=\dfrac73$
-${}_{10}\mathrm{C}_{2}=\dfrac{10\cdot9}{2\cdot1}=45$，${}_5\mathrm{P}_2=20$，$_5\mathrm{C}_2=10$，$\binom{5}{2}=10$
+${}_{10}\mathrm{C}_{2}=\dfrac{10\cdot9}{2\cdot1}=45$，${}_5\mathrm{P}_2=20$，$_5\mathrm{C}_2=10$
 $\dfrac{5!}{2!}=60$，$\dfrac{10!}{8!}=90$，$(5-1)!=24$
 $|{-3}|=3$，$|2-\sqrt5|=\sqrt5-2$，$\lvert-4\rvert=4$
 $x=\dfrac{-(-5)\pm\sqrt{(-5)^2-4\cdot1\cdot6}}{2\cdot1}=\dfrac{5\pm1}{2}=2,\ 3$
@@ -34,7 +34,7 @@ $\vec{a}\cdot\vec{b}=(2,1)\cdot(3,-1)=6-1=5$，$|\vec a|^2=2^2+1^2=5$
 $(1,2,3)+(4,5,6)=(5,7,9)$，$2(1,-1)=(2,-2)$
 $(1+i)^2=2i$，$|3+4i|=5$，$i^2=-1$，$(2+i)(2-i)=5$，$\dfrac{1+i}{1-i}=i$
 $z\bar{z}=|z|^2=4$，$\arg i=\dfrac{\pi}{2}$
-$3\mid 6$，$A=\{1,2\}$，$n(A)=2$，$2\in A$
+$A=\{1,2\}$，$n(A)=2$，$2\in A$
 $a_1=1,\ a_2=2a_1+1=3,\ a_3=2\cdot3+1=7$
 $S_{10}=\dfrac{10(1+19)}{2}=100$
 $5\equiv2\pmod{3}$，$2^{10}=1024\equiv1\pmod{3}$
