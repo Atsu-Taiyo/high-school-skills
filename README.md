@@ -1,7 +1,7 @@
 # high-school-skills
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](.claude-plugin/plugin.json)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757.svg)](https://code.claude.com/docs/en/plugins)
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-8A2BE2.svg)](https://agentskills.io/)
 
@@ -82,11 +82,11 @@
 
 | スキル | できること |
 |---|---|
-| `high-school-math-answers` | 高校数学（数学Ⅰ・Ⅱ・Ⅲ・A・B・C，2022年度〜の新課程）の問題に，教科書の記号・用語・論理で答案らしい解答を書く。答案の添削・点検にも使う。 |
-| `high-school-physics-answers` | 高校物理（物理基礎・物理）の問題に，対象・正の向き・法則名・単位と有効数字をそろえた答案らしい解答を書く。答案の添削・点検にも使う。 |
+| `high-school-math-answers` | 高校数学（数学Ⅰ・Ⅱ・Ⅲ・A・B・C，2022年度〜の新課程）の問題に，標準では「考え方＋減点されない答案＋ポイント」，指定時は答案のみを書く。答案の添削・点検にも使う。 |
+| `high-school-physics-answers` | 高校物理（物理基礎・物理）の問題に，標準では「考え方（系の切り出し・見通し）＋減点されない答案＋ポイント（次元・極限チェック）」，指定時は答案のみを書く。答案の添削・点検にも使う。 |
 | `svg-figures` | 高校数学・物理・化学の教材用の図（グラフ，図形，力の図，回路，光線図，構造式など）を SVG で描く。手描きの図の清書と，印刷図の再現を含む。 |
 
-数学・物理のスキルは，求められない限り方針・解説・別解・参考を書かず，解答と答だけを書きます。範囲外の定理・記号（ロピタルの定理，外積，微分方程式など）は使わず，高校の方法に書き換えます。
+数学・物理のスキルは，標準では脱天下りの導入（`【考え方】`）・減点されない答案（`【解答】`＋`**答**`）・検算や見通し（`【ポイント】`／`【検算】`，任意）を出し，「答案のみ」「解答だけ」と指定されたときは `【解答】` と `**答**` だけを出します。範囲外の定理・記号（ロピタルの定理，外積，微分方程式など）は使わず，高校の方法に書き換えます。
 
 svg-figures の見本（[`skills/svg-figures/examples/`](skills/svg-figures/examples/) に16枚）：
 
@@ -148,10 +148,13 @@ flowchart LR
 
 ```sh
 S=skills/high-school-math-answers          # 物理なら skills/high-school-physics-answers
-python3 "$S/scripts/hs_check.py" lint --subject math answer.md                      # 検査だけ（記録しない）
-python3 "$S/scripts/hs_check.py" lint --subject math --fix answer.md                # 書式を直して書き戻してから検査
-python3 "$S/scripts/hs_check.py" run --subject math --final answer.md --problem problem.md
-python3 "$S/scripts/hs_check.py" verify --final answer.md                           # 記録と同じ本文か
+python3 "$S/scripts/hs_check.py" lint --subject math --mode standard answer.md     # 標準モード（【考え方】→【解答】→任意の【ポイント】）を検査
+python3 "$S/scripts/hs_check.py" lint --subject math --mode answer-only answer.md  # 答案のみモード（【解答】）を検査
+python3 "$S/scripts/hs_check.py" lint --subject physics --mode standard --dimensions answer.md  # 物理の文字式の次元整合も検査
+python3 "$S/scripts/hs_check.py" lint --subject math --fix answer.md               # 書式を直して書き戻してから検査
+python3 "$S/scripts/hs_check.py" run --subject math --mode standard --final answer.md --problem problem.md
+python3 "$S/scripts/hs_check.py" verify --final answer.md                          # 記録と同じ本文か
+uv run --with sympy python3 "$S/scripts/hs_symcheck.py" diff 't*sin(t)' 'sin(t)+t*cos(t)' --var t  # 任意の SymPy 記号検算
 ```
 
 - `run` は最終稿のハッシュと結果を `.hs-check/`（git の最上位か作業ディレクトリ）に記録します。場所は `--state-dir` か環境変数 `HS_CHECK_STATE_DIR` で変えられます。

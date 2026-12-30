@@ -26,9 +26,11 @@
 このファイルは high-school-math-answers/scripts/ と high-school-physics-answers/scripts/ に同じものを置く
 （どちらのスキルも単独で配置できるように）。正は math 側で，2つが同じであることをテストで確かめる。
 """
-__version__ = "1.2.0"
+__version__ = "2.0.0"
 
 import sys
+from fractions import Fraction
+from itertools import product
 
 sys.dont_write_bytecode = True
 
@@ -439,7 +441,7 @@ class Doc:
         return bisect_right(self.starts, offset)
 
     def add(self, rid, line, excerpt="", fix=None, why=None, level=None):
-        base, _subj, rwhy, rfix = RULES[rid]
+        base, _subj, rwhy, rfix = (RULES if rid in RULES else OPTION_RULES)[rid]
         self.findings.append({"level": level or base, "id": rid, "line": line,
                               "message": message(why or rwhy, fix or rfix), "ref": None, "excerpt": _one_line(excerpt)})
 
@@ -1551,7 +1553,7 @@ _DEFAULT_APPROX = [
     {r"\pi": 3.14, r"\sqrt{2}": 1.414, r"\sqrt{3}": 1.732, r"\sqrt{5}": 2.236},
     {r"\pi": 3.142, r"\sqrt{2}": 1.4, r"\sqrt{3}": 1.7, r"\sqrt{5}": 2.2},
 ]
-_DENIED = re.compile(r"矛盾|不合理|成り立た|不適|満たさ|偽|あり得|ありえ|反する|反して|ではない|でない|とならない|等しくない|異なる|誤り|はず|解はない|解なし|解は?存在しない|解(?:を|は)?(?:も|持)たない")
+_DENIED = re.compile(r"矛盾|不合理|成り立た|不適|満たさ|偽|あり得|ありえ|反する|反して|ではない|でない|とならない|等しくない|異なる|誤り|はず|解はない|解なし|存在しない|存在せず|解(?:を|は)?(?:も|持)たない")
 _ASSUMED = re.compile(r"仮に|誤って|誤答")
 
 
@@ -2535,7 +2537,7 @@ def _check_units(doc):
         if name in ("高さ", "長さ") or re.search(r"(?:秒|時間|分|長さ|面積|体積|個)(?:あたり|当たり|間)[^。，]{0,14}$|毎秒[^。，]{0,8}$|グラフ|目盛", text[max(0, m.start() - 24):m.start()]):
             continue        # グラフの縦・横の長さは別の量を表す
         unit = wrong(_measures(m.group(2)), parse_unit(_QTY[name])[1])
-        if unit:
+        if unit and not (unit.strip() == "mg" and name in ("重力", "力", "合力", "張力", "垂直抗力", "抗力", "摩擦力", "弾性力", "浮力", "向心力", "遠心力", "重さ")):
             add(m.start(1), name, unit)
     # 量の名前と文字の対応（周期 T）。1つの文字が1種類の量だけを表すときに，T=… の単位を見る
     table = {}
@@ -2841,21 +2843,365 @@ def _check_aligned_rows(doc, body, off, rows):
 
 
 
-def _check_lines(doc, subj, problem):
+# オプションの規則は rules --extended で出す。既存の規則一覧と既定の検査は変えない。
+OPTION_RULES = {
+    "mode-structure": ("ERROR", BOTH, "見出しの順序・個数または本文が指定と違う",
+        "標準は【考え方】または【方針】→【解答】→任意の【ポイント】または【検算】。答案のみは【解答】。各節に本文を書く"),
+    "mode-report": ("ERROR", BOTH, "検査行の位置・形式が違う",
+        "本文だけで検査するか，末尾に --- と「検査：ERROR n 件・WARN n 件」を各1行で置く"),
+    "mode-count": ("ERROR", BOTH, "末尾の件数が検査結果と一致しない", "本文を再検査し，最新の件数に直す"),
+    "eqno-unused": ("WARN", BOTH, "式番号が参照されていない", "後で使わない式番号を外す"),
+    "eqno-undefined": ("ERROR", BOTH, "参照した式番号がない", "参照先と番号を照合し，問題の式なら --problem を指定する"),
+    "eqno-duplicate": ("WARN", BOTH, "同じ番号を複数の式に付けている", "参照先が一つに決まるよう番号を振り直す"),
+    "arrow-chain": ("WARN", BOTH, "式を論理矢印だけでつないでいる", "根拠を地の文で補い，同値を主張する箇所は逆も確かめる"),
+    "iff-cancel": ("WARN", MATH, "同値変形で積の一方の因数が消えている", "その因数が 0 のときを除外できるか確かめる"),
+    "case-number": ("WARN", BOTH, "場合の番号が続いていない", "重複・飛びと場合の漏れを調べる"),
+    "symbol-dimension": ("ERROR", PHYS, "文字式の次元が合わない", "立式を確かめ，記号の意味が違えば --dim 記号=SI単位 で指定する"),
+}
+
+_HEADINGS = {"考え方": "plan", "方針": "plan", "考え方／方針": "plan", "解答": "answer",
+             "ポイント": "note", "検算": "note", "ポイント／検算": "note"}
+
+
+def _mode_sections(doc, mode, require_report):
+    """本文だけの run と，検査行まで含めた返答の両方を受け付ける。行番号は1始まり。"""
+    heads, separators, reports = {}, [], []
+    for i, line in enumerate(doc.lines, 1):
+        s = line.strip()
+        if i in doc.display_lines:
+            continue
+        match = re.fullmatch(r"【([^】]+)】", s)
+        if match and match[1] in _HEADINGS:
+            heads[i] = _HEADINGS[match[1]]
+        elif re.match(r"^(?:【(?:別解|補足|解説|参考|解答|検算|方針|考え方|ポイント)】|"
+                      r"(?:\*\*|#+\s*)(?:解答|検算|別解|方針|考え方|ポイント|解説|参考|補足)(?:\*\*|$)|"
+                      r"(?:方針|考え方|別解|解説|検算|ポイント|参考|補足)[：:])", s):
+            doc.add("mode-structure", i, line)
+        if re.fullmatch(r"-{3,}|\*{3,}|_{3,}", s):
+            separators.append(i)
+        if re.match(r"^(?:\*\*)?検査(?:\*\*)?\s*[：:]", s):
+            reports.append(i)
+
+    end = separators[0] if separators else len(doc.lines) + 1
+    report = None
+    if separators or reports or require_report:
+        tail = [s.strip() for s in doc.text.split("\n")[end:] if s.strip()]
+        if (len(separators) == len(reports) == len(tail) == 1 and reports[0] > end
+                and doc.line_text(end).strip() == "---"
+                and re.fullmatch(r"検査：ERROR\s*[0-9]{1,8}\s*件・WARN\s*[0-9]{1,8}\s*件", tail[0])):
+            report = (reports[0], tuple(map(int, re.findall(r"\d+", tail[0]))))
+        else:
+            doc.add("mode-report", min(separators + reports or [len(doc.lines)]), "")
+    allowed = [["answer"]] if mode == "answer-only" else [["plan", "answer"], ["plan", "answer", "note"]]
+    starts = list(heads) + [end]
+    if list(heads.values()) not in allowed or any(l.strip() for l in doc.text.split("\n")[:starts[0]-1]):
+        doc.add("mode-structure", 1, "")
+    for index, i in enumerate(heads):
+        j = starts[index + 1]
+        if not any(s.strip() and s.strip() != "**答**" for s in doc.lines[i:j-1]):
+            doc.add("mode-structure", i, doc.line_text(i))
+    return heads, end, report
+
+
+def _check_references(doc, subject):
+    definitions, mentions, references = {}, set(), []
+    circled = "[" + CIRCLED + "]"
+    case, context = None, set()
+    for i, line in enumerate(doc.prose_lines, 1):
+        raw = doc.line_text(i)
+        if re.match(r"^\s*(?:#{1,6}\s|(?:\*\*)?[（(]\d+[）)]|【|\*\*答)", raw):
+            case = None
+        # 場合の見出しに限る。「[1]，[2] より」は参照。
+        m = re.match(r"^\s*[［\[](\d{1,2})[］\]]\s*(?:\$[^$]+\$\s*(?:のとき|の場合|では)|$)", raw)
+        if m and re.match(r"^\s*[［\[]", line):
+            if case is not None and int(m[1]) != case + 1:
+                doc.add("case-number", i, raw)
+            case = int(m[1])
+        choice = re.match(r"^\s*(?:\*\*)?(" + circled + r")\s*(?:[（(]|[：:]|\$)", raw)
+        if choice:
+            context.add(choice[1])
+        # 旧稿には数式の中やプレーンテキストにも定義がある。書式の問題と未定義を分ける。
+        context.update(re.findall(r"(?:…+|\.{3}|\\(?:cdots|ldots))\s*(" + circled + ")", raw))
+        marker = re.search(r"(?:……|…|\.\.\.|\s)(" + EQNO + r")\s*$", line)
+        if marker and "$" in raw and not ANSWER_RE.match(raw) and re.search(
+                r"\$\s*(?:…+|\.{3})?\s*" + re.escape(marker[1]) + r"\s*$", raw):
+            if not re.fullmatch(r"\(\d+\)", marker[1]):
+                if marker[1] in definitions:
+                    doc.add("eqno-duplicate", i, marker[1])
+                definitions[marker[1]] = i
+            line = line[:marker.start(1)]
+        mentions.update(re.findall(EQNO, line))
+        for rm in re.finditer(r"([①-⑳])\s*[〜～\-]\s*([①-⑳])", line):
+            a, b = CIRCLED.index(rm[1]), CIRCLED.index(rm[2])
+            if a <= b:
+                mentions.update(CIRCLED[a:b + 1])
+        for rm in re.finditer(r"\(([a-z])\)\s*[〜～\-]\s*\(([a-z])\)", line):
+            if ord(rm[1]) <= ord(rm[2]):
+                mentions.update("({})".format(chr(c)) for c in range(ord(rm[1]), ord(rm[2]) + 1))
+        for m in re.finditer(circled, line):
+            # 選択肢・図・条件・手順を式参照と決めつけない。
+            before = line[:m.start()].rstrip()
+            after = line[m.end():].lstrip()
+            if re.search(r"(?:選択肢|選択|図|条件|手順|場合|空欄|問題|問|答|番号|実験|操作)$", before):
+                continue
+            if (re.search(r"式$", before) or re.match(
+                    r"(?:(?:と|，|、|,|・)\s*" + circled + r"\s*)*(?:より|から|に代入|を代入|を変形|の両辺|を解|を満た|を用い|と連立)", after)):
+                references.append((m[0], i))
+    for label, i in definitions.items():
+        if label not in mentions:
+            doc.add("eqno-unused", i, label)
+    for label, i in references:
+        if label not in definitions and label not in doc.problem and label not in context:
+            doc.add("eqno-undefined", i, label)
+    for m in doc.math:
+        parts = _top_split(m.s, ("⇒", "⇔"))
+        if subject == "math" and len(parts) == 2 and parts[1][0] == "⇔":
+            lost = re.fullmatch(r"([a-z])\(([^()]+)\)=0", parts[0][1])
+            if (lost and re.fullmatch(lost[1] + r"[+-][1-9]\d*", lost[2])
+                    and parts[1][1] == lost[2] + "=0" and not re.search(
+                    lost[1] + r"(?:≠|>|<)0|0[<>]" + lost[1], doc.all_math + _flat(doc.problem))):
+                doc.add("iff-cancel", doc.line_of(m.start), m.raw)
+        if (len(parts) >= 3 and all(re.search("[=<>≦≧≠]", x) for _, x, _ in parts)
+                and not re.search(r"\\(?:text|mathrm|begin)\{", m.s)
+                and not re.search(r"命題|同値|必要十分|真偽|論理式|逆も|代入して|だから|であるから",
+                                  "".join(doc.prose_at(m.start, m.end, 45, 70)))):
+            doc.add("arrow-chain", doc.line_of(m.start), m.raw)
+
+
+# 次元の順序は既存の parse_unit に合わせる。出力時だけ M, L, T, I, Θ, N に並べる。
+_STANDARD_UNITS = {
+    "m": "kg", "M": "kg", "g": "m/s^2", "v": "m/s", "a": "m/s^2", "t": "s",
+    "x": "m", "L": "m H", "r": "m Ω", "R": "m Ω J/(mol·K)", "d": "m", "l": "m",
+    "F": "N", "N": "N 1", "h": "m J·s", "n": "mol 1", "c": "m/s J/(kg·K)",
+    "e": "C 1", "q": "C J", "Q": "C J", "C": "F J/K", "V": "V m^3 m/s",
+    "E": "J N/C V", "T": "s K N", "I": "A N·s", "k": "N/m J/K N·m^2/C^2",
+    "B": "T", "P": "W Pa", "f": "Hz m", "p": "Pa kg·m/s", "U": "J V", "W": "J",
+    r"\mu_{0}": "H/m", r"\varepsilon_{0}": "F/m", r"\epsilon_{0}": "F/m",
+    r"\theta": "1", r"\mu": "1", r"\lambda": "m /s", r"\nu": "Hz", r"\omega": "Hz",
+}
+_DIM_NAMES = {**_QTY, "温度": "K", "半径": "m", "電荷量": "C", "気体定数": "J/(mol·K)",
+              "プランク定数": "J·s", "電気素量": "C", "屈折率": "1", "抵抗": "Ω",
+              "透磁率": "H/m", "誘電率": "F/m", "光速": "m/s", "周波数": "Hz"}
+
+
+def _unit_dim(unit):
+    if unit == "1":
+        return _NODIM
+    parsed = parse_unit(unit[1:] if unit.startswith("1/") else unit)
+    if parsed is None:
+        raise ValueError(unit)
+    return parsed[1]
+
+
+def _dim_arg(arg):
+    name, _, unit = arg.partition("=")
+    name = norm_tex(name)[0]
+    try:
+        if (not _VAR.fullmatch(name) or not unit or len(unit) > 64 or _balanced(unit) != unit
+                or re.search(r"^[·*/]|[·*/]$|[·*/]{2}|\(\)|\s", unit)):
+            raise ValueError
+        return name.replace(" ", ""), _unit_dim(unit)
+    except (ValueError, OverflowError):
+        raise argparse.ArgumentTypeError("例: --dim u=m/s --dim Q=J --dim n=1") from None
+
+
+def _dimension_table(problem, overrides):
+    table = {key: {_unit_dim(u) for u in units.split()} for key, units in _STANDARD_UNITS.items()}
+    for key, dims in _LETTERS.items():
+        table.setdefault(key, set()).update(dims)
+    for tex, char in _LETTER_FORMS.items():
+        table.setdefault(tex, set()).update(table.get(char, ()))
+    given = {}
+    # 「質量 m」「体積を V とする」など。文字の列を量の宣言として読まない。
+    pattern = (r"(" + "|".join(sorted(_DIM_NAMES, key=len, reverse=True)) +
+               r")(?:の大きさ)?\s*(?:を|は|が)?\s*\$([^$\n]{1,40})\$")
+    for match in re.finditer(pattern, problem):
+        name = norm_tex(match[2])[0]
+        if _VAR.fullmatch(name):
+            given.setdefault(name.replace(" ", ""), set()).add(_unit_dim(_DIM_NAMES[match[1]]))
+    table.update(given)
+    for name, dim in overrides:
+        table[name] = {dim}
+    return table
+
+
+def _dimension_label(dim):
+    return " ".join(k + ("" if n == 1 else "^" + str(n)) for k, n in
+                    zip("MLTIΘN", (dim[1], dim[0], *dim[2:])) if n) or "1"
+
+
+class _DimEval(Eval):
+    """Eval の積・商・括弧読みを共用。値の代入はせず，各項の次元だけを計算する。"""
+
+    def expr(self):
+        if not self.take("-"):
+            self.take("+")
+        q = self.term()
+        while self.take("+") or self.take("-"):
+            b = self.term()
+            if q.v and b.v and q.dims != b.dims:
+                self.conflict = (q.dims, b.dims)
+            if not q.v:
+                q = b
+        return q
+
+    def factor(self):
+        q = self.atom()
+        if self.take("^"):
+            power = self.raw_group()
+            if not re.fullmatch(r"-?\d{1,2}", power):
+                raise Unknown("指数")
+            q = Q(q.v, dims=tuple(d * int(power) for d in q.dims))
+        return q
+
+    def atom(self):
+        if self.peek("{"):
+            return self.group()
+        if self.take("("):
+            q = self.expr()
+            if not self.take(")"):
+                raise Unknown("括弧")
+            return q
+        if self.take(r"\frac"):
+            return _mul(self.group(), self.group(), -1)
+        if self.take(r"\sqrt"):
+            q = self.group()
+            return Q(q.v, dims=tuple(Fraction(d, 2) for d in q.dims))
+        if self.take(r"\pi"):
+            self.take(" ")
+            return Q(1, dims=_NODIM)
+        if self.take(r"\sin") or self.take(r"\cos") or self.take(r"\tan"):
+            self.take(" ")
+            if not self.peek("(") and not self.peek("{") and not self.peek(r"\theta"):
+                raise Unknown("三角関数の引数の範囲")
+            angle = self.atom()
+            if angle.dims != _NODIM:
+                self.conflict = (angle.dims, _NODIM)
+            return Q(1, dims=_NODIM)
+        if self.s[self.i:self.i + 1].isdigit():
+            return Q(int(self.number().v != 0), dims=_NODIM)
+        self.take(r"\Delta")
+        self.take(" ")
+        match = _VAR.match(self.s, self.i)
+        if not match:
+            raise Unknown("未対応")
+        self.i = match.end()
+        name = match[0].replace(" ", "")
+        if self.peek("(") and name in ("f", "g", "h", "F", "P", "E", "V"):
+            raise Unknown("関数か積か不明")
+        if name not in self.env:
+            raise Unknown(name)
+        return Q(1, dims=self.env[name])
+
+
+def _dimension_environments(expressions, table):
+    """未対応なら候補を返さない。多義的な記号も同じ等式内では同じ意味として試す。"""
+    # 単位を省いた数値代入では，裸の数と文字を異次元とは断定できない。
+    if any(len(s) > 300 or re.search(r"\d\.|10\^\{|(?<![_^{\d])\d{2,}", s) for s in expressions):
+        return None
+    names = sorted(set().union(*(free_vars(s) for s in expressions)) - {r"\Delta"})
+    choices = [table.get(name, table.get(name.split("_")[0])) for name in names]
+    if not names or not all(choices) or math.prod(map(len, choices)) > 256:
+        return None
+    for dims in product(*map(sorted, choices)):
+        yield dict(zip(names, dims))
+
+
+def _dimension_conflict(expressions, table):
+    """全候補で矛盾したときだけ指摘。読めない式や数値代入は保留。"""
+    checked, conflict = 0, None
+    for env in _dimension_environments(expressions, table):
+        checked += 1
+        values, conflict = [], None
+        for s in expressions:
+            ev = _DimEval(s, env)
+            ev.conflict = None
+            try:
+                q = ev.run()
+            except (Unknown, ValueError, ArithmeticError, IndexError, RecursionError):
+                return None
+            if ev.conflict:
+                conflict = ev.conflict
+            if q.v and free_vars(s):
+                values.append(q.dims)
+        if not conflict and len(set(values)) > 1:
+            conflict = (values[0], values[1])
+        if not conflict:
+            return None
+    return conflict if checked <= 1 else ()  # 複数の候補の一つを断定して表示しない
+
+
+def _local_dimensions(doc, table, overrides):
+    """明示した置き換えでは文字の慣用より定義を優先する。曖昧なときは推定を控える。"""
+    for m in doc.math:
+        if not re.match(r"と(?:おく|置く|おけば|置けば)", doc.prose_at(m.start, m.end)[1]):
+            continue
+        name, sep, rhs = m.s.partition("=")
+        if not sep or not _VAR.fullmatch(name) or name in overrides or name in free_vars(rhs):
+            continue
+        possible = set()
+        for env in _dimension_environments([rhs], table):
+            ev = _DimEval(rhs, env)
+            ev.conflict = None
+            try:
+                value = ev.run()
+            except (Unknown, ValueError, ArithmeticError, IndexError, RecursionError):
+                break
+            if value.v and not ev.conflict:
+                possible.add(value.dims)
+        else:
+            table[name] = possible
+
+
+def _check_dimensions(doc, checker, overrides):
+    table = _dimension_table(doc.problem, overrides)
+    explicit = dict(overrides)
+    _local_dimensions(doc, table, explicit)
+    # 自然数・整数として列挙した添字や次数は，質量などの既定値に優先。
+    for name in re.findall(r"([A-Za-z])=[01],\d,\d,", doc.all_math):
+        if name not in explicit:
+            table[name] = {_NODIM}
+    for m in doc.math:
+        if checker.denied(m):
+            continue
+        for chain in chains(m):
+            for i, (rel, expr, pos, *_) in enumerate(chain):
+                if len(expr) > 300:
+                    continue
+                mismatch = None
+                if "+" in expr or "-" in expr:
+                    mismatch = _dimension_conflict([expr], table)
+                if mismatch is None and rel in ("=", "≒") and i and len(chain[i-1][1]) <= 300:
+                    mismatch = _dimension_conflict([chain[i-1][1], expr], table)
+                if mismatch is not None:
+                    detail = " と ".join(map(_dimension_label, mismatch)) if mismatch else "どの候補でも不一致"
+                    doc.add("symbol-dimension", doc.line_of(m.at(pos)), m.raw,
+                            why=f"次元が合わない（{detail}）")
+                    break
+
+
+def _check_lines(doc, subj, problem, heads=None, end=None):
     lines = doc.lines
     nlines = len(lines)
     answer_lines = [i + 1 for i, l in enumerate(lines) if ANSWER_RE.match(l)]
     proof_lines = [i + 1 for i, l in enumerate(lines) if PROOF_END_RE.search(l)]
+    if heads is not None:
+        first = next((i for i, kind in heads.items() if kind == "answer"), 0)
+        last = next((i for i, kind in heads.items() if kind == "note"), end)
+        answer_lines = [i for i in answer_lines if first < i < last]
+        proof_lines = [i for i in proof_lines if first < i < last]
     # 答案の結び：最後の **答** の行。**答** が無ければ最後の（証明終）の行
     closing = answer_lines[-1] if answer_lines else (proof_lines[-1] if proof_lines else None)
     sep_after = None
-    if closing:
+    if closing and heads is None:
         for i in range(closing, nlines):
             if re.match(r"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$", lines[i]):
                 sep_after = i + 1
                 break
     body_end = (sep_after - 1) if sep_after else nlines
 
+    if heads is not None:
+        body_end = last - 1
     # **答**
     if not answer_lines:
         if not proof_lines or subj != "math":
@@ -2889,13 +3235,17 @@ def _check_lines(doc, subj, problem):
             if l and not CHECK_LINE_RE.match(l):
                 doc.add("check-line", i + 1, l)
                 break
-    if not any(re.match(r"^\s*\*\*\s*解答\s*\*\*\s*$", l) for l in lines[:body_end]):
+    if heads is None and not any(re.match(r"^\s*\*\*\s*解答\s*\*\*\s*$", l) for l in lines[:body_end]):
         doc.add("kaitou-missing", 1, "")
 
     # 行ごと
     eq_series = {}
     blocks, current = [], {"numbered": [], "displays": []}
+    if heads is not None:
+        body_end = end - 1
     for i, l in enumerate(lines[:body_end], 1):
+        if heads and i in heads:
+            continue
         if i in doc.display_lines and not l.lstrip().startswith("$$"):
             continue
         if re.match(r"^\s{0,3}(?:[-*+]|\d+\.)\s+\S", l) and not re.match(r"^\s*(?:-{3,}|\*{3,})\s*$", l):
@@ -2978,9 +3328,17 @@ def _check_prose(doc):
             break
 
 
-def lint_text(text, subject, problem=None, fmt="md", course=None):
+def lint_text(text, subject, problem=None, fmt="md", course=None, *, mode=None, require_report=False,
+              logic=False, dimensions=False, dim=(), figures=()):
     """答案を検査して findings を返す。"""
+    if mode and (fmt != "md" or mode not in ("standard", "answer-only")):
+        raise ValueError("mode は Markdown の standard / answer-only")
+    if require_report and not mode:
+        raise ValueError("require_report には mode が必要")
+    if (dimensions or dim) and subject != "physics":
+        raise ValueError("次元検査は物理専用")
     doc = Doc(text, problem, subject)
+    heads, end, report = _mode_sections(doc, mode, require_report) if mode else (None, None, None)
     if doc.code_wrapped:
         doc.add("code-wrap", 1, "```")
     for kind, pos in doc.delim_problems:
@@ -2989,7 +3347,7 @@ def lint_text(text, subject, problem=None, fmt="md", course=None):
     _check_spelling(doc, subject)
     _check_segments(doc, subject)
     if fmt == "md":
-        _check_lines(doc, subject, problem)
+        _check_lines(doc, subject, problem, heads, end)
         _check_prose(doc)
     checker = Checker(doc, subject)
     checker.arithmetic()
@@ -3010,6 +3368,10 @@ def lint_text(text, subject, problem=None, fmt="md", course=None):
     _check_methods(doc, subject)
     _check_terms(doc, subject)
     _check_logic(doc, subject)
+    if mode or logic:
+        _check_references(doc, subject)
+    if dimensions or dim:
+        _check_dimensions(doc, checker, dim)
     for rid in ("paren-delim", "desu-masu", "bullet", "iff", "congruence", "frac", "text-unit", "ineq", "scope-calculus"):
         _collapse(doc, rid)
     doc.findings.sort(key=lambda f: (LEVELS.index(f["level"]), f["line"], f["id"]))
@@ -3019,6 +3381,9 @@ def lint_text(text, subject, problem=None, fmt="md", course=None):
         if key not in seen:
             seen.add(key)
             unique.append(f)
+    if report and counts(unique + list(figures))[:2] != report[1]:
+        doc.add("mode-count", report[0], doc.line_text(report[0]))
+        unique.insert(0, doc.findings[-1])
     return unique
 
 
@@ -3255,12 +3620,17 @@ def _read_and_fix(args, path, problem):
     return new
 
 
+def _options(args):
+    return {"mode": args.mode, "require_report": args.require_report, "logic": args.logic,
+            "dimensions": args.dimensions, "dim": args.dim}
+
+
 def cmd_lint(args):
     problem = read_input(args.problem) if args.problem else None
     text = _read_and_fix(args, args.file, problem)
     if text is None:
         return 2
-    findings = lint_text(text, args.subject, problem, args.format, args.course)
+    findings = lint_text(text, args.subject, problem, args.format, args.course, **_options(args))
     e = counts(findings)[0]
     print("hs_check lint（{}）：{}。{}".format(args.subject, tally_text(counts(findings)), DISCLAIMER))
     for line in format_findings(findings):
@@ -3273,11 +3643,11 @@ def cmd_run(args):
     text = _read_and_fix(args, args.final, problem)
     if text is None:
         return 2
-    findings = lint_text(text, args.subject, problem, args.format, args.course)
     base = os.getcwd() if args.final == "-" else os.path.dirname(os.path.abspath(args.final))
     if args.figdir:
         base = os.path.abspath(args.figdir)
     fig_findings, fig_ran, fig_note = check_figures(text, base)
+    findings = lint_text(text, args.subject, problem, args.format, args.course, figures=fig_findings, **_options(args))
     findings += fig_findings
     e, w, st = counts(findings)
     digest = text_hash(text)
@@ -3287,6 +3657,11 @@ def cmd_run(args):
     entry = state["entries"].get(key) or {"runs": []}
     pdigest = text_hash(problem) if problem is not None else None
     runs = entry["runs"]
+    options = {k: v for k, v in _options(args).items() if v}
+    if options.get("dim"):
+        options["dim"] = [[name, list(d)] for name, d in args.dim]
+    if runs and runs[-1].get("options", {}) != options:
+        runs = []
     if args.new or (runs and runs[-1].get("problem_sha256") != pdigest) or (runs and runs[-1].get("subject") != args.subject):
         runs = []
     same = bool(runs) and runs[-1]["sha256"] == digest
@@ -3296,6 +3671,8 @@ def cmd_run(args):
               "problem_sha256": pdigest, "figures": fig_note, "same": same, "attempt": attempt,
               "findings": [{k: f[k] for k in ("level", "id", "line", "message")} for f in findings],
               "tool": "hs_check.py " + __version__}
+    if options:
+        record["options"] = options
     runs.append(record)
     entry["runs"] = runs[-20:]
     state["entries"][key] = entry
@@ -3423,6 +3800,11 @@ def rules_markdown(subject):
 
 def cmd_rules(args):
     sys.stdout.write(rules_markdown(args.subject))
+    if args.extended:
+        print("\n## 追加検査（オプション指定時のみ）\n")
+        for key, (level, subjects, why, fix) in OPTION_RULES.items():
+            if args.subject in subjects:
+                print(f"- {key} [{level}] {message(why, fix)}")
     return 0
 
 
@@ -3436,6 +3818,14 @@ def main(argv=None):
         p.add_argument("--problem", help="問題文のファイル（問題文の用語・番号・図との照合に使う）")
         p.add_argument("--fix", action="store_true", help="書式のうち機械的に直せるものを，答案のファイルに書き戻してから検査する")
         p.add_argument("--course", help="問題の科目（Ⅰ，A，Ⅱ，B，Ⅲ，C。ⅠA のように並べてよい）。問題文に書いてあれば要らない")
+        p.add_argument("--mode", choices=("standard", "answer-only"),
+                       help="標準（【考え方】→【解答】→任意の【ポイント】）または答案のみ（【解答】）。--logic も実行")
+        p.add_argument("--require-report", action="store_true", help="--mode で，末尾の --- と検査行を必須にする")
+        p.add_argument("--logic", action="store_true", help="式番号・論理矢印の連鎖・場合番号を点検")
+        p.add_argument("--dimensions", action="store_true",
+                       help="物理の文字式を標準記号と問題文の量名で次元検査。未知記号・未対応の式は保留")
+        p.add_argument("--dim", type=_dim_arg, action="append", default=[], metavar="SYMBOL=UNIT",
+                       help="次元を上書きして次元検査（複数可）。例: --dim T=K --dim E=J --dim n=1 --dim u=m/s")
         p.add_argument("--format", choices=("md", "other"), default="md",
                        help="md（既定。Markdown＋$）/ other（呼び出し側が別の形式を指定したとき。Markdown の検査を省く）")
 
@@ -3453,7 +3843,15 @@ def main(argv=None):
     p_verify.add_argument("--state-dir", help="記録のフォルダ")
     p_rules = sub.add_parser("rules", help="規則の一覧を Markdown で出す（references/check-rules.md の元）")
     p_rules.add_argument("--subject", choices=("math", "physics"), required=True, help="科目")
+    p_rules.add_argument("--extended", action="store_true", help="追加検査の規則も出力")
     args = parser.parse_args(argv)
+    if args.command in ("run", "lint"):
+        if args.require_report and not args.mode:
+            parser.error("--require-report には --mode が必要です")
+        if args.mode and args.format != "md":
+            parser.error("--mode は Markdown 専用です")
+        if (args.dimensions or args.dim) and args.subject != "physics":
+            parser.error("次元検査は --subject physics 専用です")
     if args.command == "rules":
         return cmd_rules(args)
     if args.command == "lint":

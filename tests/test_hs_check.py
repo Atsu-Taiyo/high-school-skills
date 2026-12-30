@@ -499,6 +499,7 @@ class TestCalc(unittest.TestCase):
 
     def test_denied_equation_is_not_an_error(self):
         self.assertNotIn("calc", ids(answer("$1+1=3$ となり矛盾する。")))
+        self.assertNotIn("calc", ids(answer("$0=2$ となり，これを満たす実数 $t$ は存在しない。")))
 
 
 class TestFirstSeenKinds(unittest.TestCase):
@@ -523,6 +524,7 @@ class TestFirstSeenKinds(unittest.TestCase):
     def test_quantity_and_unit(self):
         self.assertIn("unit-quantity", ids(answer("消費電力は $P=60\\ \\mathrm{J}$ である。"), "physics"))
         self.assertNotIn("unit-quantity", ids(answer("消費電力は $P=60\\ \\mathrm{W}$ である。"), "physics"))
+        self.assertNotIn("unit-quantity", ids(answer("鉛直下向きに重力 $2mg$ がはたらく。"), "physics"))
 
     def test_significant_figures(self):
         problem = "質量 $2.0\\ \\mathrm{kg}$ の物体に $3.0\\ \\mathrm{N}$ の力を加える。加速度の大きさを求めよ。"
@@ -656,8 +658,9 @@ class TestExamplesInReferences(unittest.TestCase):
             n = 0
             for problem, body in self._examples(path):
                 n += 1
-                errors = [f for f in hs.lint_text(body, subject, problem) if f["level"] == "ERROR"]
-                self.assertEqual(errors, [], "{} の見本 {}".format(rel, n))
+                mode = "answer-only" if "答案のみ" in problem else "standard"
+                errors = [f for f in hs.lint_text(body, subject, problem, mode=mode) if f["level"] == "ERROR"]
+                self.assertEqual(errors, [], "{} の見本 {} の ERROR: {}".format(rel, n, errors))
             self.assertGreater(n, 1)
 
 
