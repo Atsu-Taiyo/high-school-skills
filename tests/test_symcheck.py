@@ -37,15 +37,22 @@ class TestSymcheck(unittest.TestCase):
         self.verify(1, "identity", "sqrt(x)", "x")
         self.verify(0, "identity", "sqrt(x^2)", "x", "--positive", "x")
         self.verify(0, "identity", "0.1+0.2", "3/10")
+        # 絶対値を含む恒等式は不一致（1）にせず保留（2）にする。--positive x があれば一致（0）（R2）
+        self.verify(2, "identity", "log(x^2)", "2*log(Abs(x))")
+        self.verify(0, "identity", "log(x^2)", "2*log(Abs(x))", "--positive", "x")
 
     def test_differentiation(self):
         self.verify(0, "diff", "t*sin(t)", "sin(t)+t*cos(t)", "--var", "t")
         self.verify(0, "diff", "cos(x)", "-sin(x)")
         self.verify(0, "diff", "1/x", "-1/x^2")
+        self.verify(2, "diff", "log(Abs(x))", "1/x")
+        self.verify(0, "diff", "log(Abs(x))", "1/x", "--positive", "x")
         self.verify(1, "diff", "x^3", "2*x^2")
 
     def test_integrals(self):
         self.verify(0, "primitive", "cos(x)", "sin(x)+C")
+        self.verify(2, "primitive", "1/x", "log(Abs(x))+C")
+        self.verify(0, "primitive", "1/x", "log(Abs(x))+C", "--positive", "x")
         self.verify(1, "primitive", "2*x", "x^3+C")
         self.verify(0, "integral", "x^2", "8/3", "--bounds", "0", "2")
         self.verify(1, "integral", "x^2", "0", "--bounds", "0", "2")
@@ -60,6 +67,7 @@ class TestSymcheck(unittest.TestCase):
         self.verify(0, "limit", "sin(x)/x", "1", "--at", "0")
         self.verify(1, "limit", "Abs(x)/x", "1", "--at", "0")
         self.verify(0, "limit", "Abs(x)/x", "1", "--at", "0", "--side", "+")
+        self.verify(0, "limit", "Abs(x)/x", "-1", "--at", "0", "--side", "-")
         self.verify(0, "limit", "m*v/(m+M)", "0", "--var", "M", "--at", "oo")
         self.verify(0, "value", "m*v/(m+M)", "v/2", "--set", "M=m")
         self.verify(0, "value", "x+y", "5", "--set", "x=2", "--set", "y=3")

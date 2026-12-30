@@ -94,7 +94,8 @@ def compare(actual, expected):
         value = gap.subs(point).evalf(30)
         if value.is_real and value.is_finite and abs(value) > sp.Float("1e-15"):
             return False
-    return gap.equals(0)
+    # equals は絶対値を含む正しい等式にも False を返す（1/x と log(Abs(x)) の導関数など）。実例がなければ保留にする。
+    return True if gap.equals(0) else None
 
 
 def check(args):
@@ -172,8 +173,8 @@ def main(argv=None):
         if key == "value":
             p.add_argument("--set", action="append", required=True, metavar="NAME=VALUE")
     raw_argv = list(sys.argv[1:] if argv is None else argv)
-    # 負号で始まる数式引数（-sin(x), -1/x^2 など）をオプションと誤認させない。
-    norm_argv = [(" " + tok) if tok.startswith("-") and tok != "-h" and not tok.startswith("--") else tok
+    # 負号で始まる数式引数（-sin(x), -1/x^2 など）をオプションと誤認させない。単独の -（--side -）は除外する。
+    norm_argv = [(" " + tok) if tok.startswith("-") and tok not in ("-", "-h") and not tok.startswith("--") else tok
                  for tok in raw_argv]
     args = parser.parse_args(norm_argv)
     status = 0
