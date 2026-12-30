@@ -209,8 +209,10 @@ RULES = {
     "after-answer": (STYLE, BOTH, "答案は **答** で閉じる決まり", "最後の **答** の後の本文を消す（利用者への連絡なら --- で区切る）"),
     "check-line": (STYLE, BOTH, "返答の末尾の検査の行は件数だけを書く決まり",
         "--- の後は「検査：ERROR n 件・WARN n 件」の1行だけにする"),
-    "kaitou-missing": (STYLE, BOTH, "答案は「**解答**」で始める決まり", "「**解答**」の行を置く（既存の書式に合わせたのなら要らない）"),
-    "sections": (STYLE, BOTH, "求められない限り解答と答だけを書く決まり", "頼まれていない方針・解説・別解・参考は書かない"),
+    "kaitou-missing": (STYLE, BOTH, "答案は「【解答】」（旧形式は「**解答**」）で始める決まり",
+        "標準・答案のみモード（--mode）では「【解答】」，旧形式では「**解答**」の行を置く"),
+    "sections": (STYLE, BOTH, "答案本体（または答案のみモード）に方針・解説・別解・参考が混ざっている",
+        "答案のみモードでは解答と答だけにし，標準モード（--mode standard）では【考え方】→【解答】→任意の【ポイント】に分ける"),
     "eqno-format": (STYLE, BOTH, "式番号の書式をそろえている", "式番号の書式は「　$式$　……①」（行頭に全角空白，文中数式，全角空白，「……」，番号）"),
     "eqno-paren-digit": (STYLE, BOTH, "(1)(2) は小問の番号と紛れる", "式番号に (1)(2) を使わない"),
     "eqno-mixed": (STYLE, BOTH, "1題の中で番号の系列が変わると参照が紛らわしい", "式番号の系列を1つにそろえる"),
@@ -1553,7 +1555,8 @@ _DEFAULT_APPROX = [
     {r"\pi": 3.14, r"\sqrt{2}": 1.414, r"\sqrt{3}": 1.732, r"\sqrt{5}": 2.236},
     {r"\pi": 3.142, r"\sqrt{2}": 1.4, r"\sqrt{3}": 1.7, r"\sqrt{5}": 2.2},
 ]
-_DENIED = re.compile(r"矛盾|不合理|成り立た|不適|満たさ|偽|あり得|ありえ|反する|反して|ではない|でない|とならない|等しくない|異なる|誤り|はず|解はない|解なし|存在しない|存在せず|解(?:を|は)?(?:も|持)たない")
+_DENIED = re.compile(r"矛盾|不合理|成り立た|不適|満たさ|偽|あり得|ありえ|反する|反して|ではない|でない|とならない|等しくない|異なる|誤り|はず|解はない|解なし|解は?存在しない|解(?:を|は)?(?:も|持)たない")
+_NONEXIST = re.compile(r"存在しない|存在せず")
 _ASSUMED = re.compile(r"仮に|誤って|誤答")
 
 
@@ -1706,12 +1709,14 @@ class Checker:
                 return "calc-scale", qa.v, qb.v
         return "calc", qa.v, qb.v
 
-    def denied(self, m):
+    def denied(self, m, const_eq=False):
         before, after = self.doc.prose_at(m.start, m.end, 30, 30)
         sentence = after.split("。")[0]
         if len(sentence) < 3:
             sentence = after[:30]
-        return bool(_DENIED.search(sentence) or _ASSUMED.search(before.split("。")[-1]))
+        if _DENIED.search(sentence) or _ASSUMED.search(before.split("。")[-1]):
+            return True
+        return bool(const_eq and _NONEXIST.search(sentence))
 
     def arithmetic(self):
         for final in (False, True):
@@ -1726,7 +1731,8 @@ class Checker:
                             and self.judge(A.replace("±", "+"), rel, B.replace("±", "-"), final)
                     else:
                         hit = self.judge(A, rel, B, final)
-                    if hit and not self.denied(m):
+                    const_eq = rel == "=" and bool(literal(A)) and bool(literal(B))
+                    if hit and not self.denied(m, const_eq=const_eq):
                         rid, a, b = hit
                         show = "" if rid == "unit-equation" else "（左側 {:.6g}，右側 {:.6g}）".format(a, b)
                         self.doc.add(rid, self.doc.line_of(m.at(pos)), _show(A) + rel + _show(B), why=RULES[rid][2] + show)
@@ -2856,7 +2862,7 @@ OPTION_RULES = {
     "arrow-chain": ("WARN", BOTH, "式を論理矢印だけでつないでいる", "根拠を地の文で補い，同値を主張する箇所は逆も確かめる"),
     "iff-cancel": ("WARN", MATH, "同値変形で積の一方の因数が消えている", "その因数が 0 のときを除外できるか確かめる"),
     "case-number": ("WARN", BOTH, "場合の番号が続いていない", "重複・飛びと場合の漏れを調べる"),
-    "symbol-dimension": ("ERROR", PHYS, "文字式の次元が合わない", "立式を確かめ，記号の意味が違えば --dim 記号=SI単位 で指定する"),
+    "symbol-dimension": ("ERROR", PHYS, "文字式の次元が合わない（未確定の多義文字を含む場合は WARN）", "立式を確かめ，記号の意味が違えば --dim 記号=SI単位 で指定する"),
 }
 
 _HEADINGS = {"考え方": "plan", "方針": "plan", "考え方／方針": "plan", "解答": "answer",
@@ -2942,7 +2948,7 @@ def _check_references(doc, subject):
             # 選択肢・図・条件・手順を式参照と決めつけない。
             before = line[:m.start()].rstrip()
             after = line[m.end():].lstrip()
-            if re.search(r"(?:選択肢|選択|図|条件|手順|場合|空欄|問題|問|答|番号|実験|操作)$", before):
+            if re.search(r"(?:選択肢|選択|図|条件|手順|場合|空欄|問題|問|答|番号|実験|操作|状態|過程|区間|グラフ|仮定)$", before):
                 continue
             if (re.search(r"式$", before) or re.match(
                     r"(?:(?:と|，|、|,|・)\s*" + circled + r"\s*)*(?:より|から|に代入|を代入|を変形|の両辺|を解|を満た|を用い|と連立)", after)):
@@ -2970,9 +2976,9 @@ def _check_references(doc, subject):
 
 # 次元の順序は既存の parse_unit に合わせる。出力時だけ M, L, T, I, Θ, N に並べる。
 _STANDARD_UNITS = {
-    "m": "kg", "M": "kg", "g": "m/s^2", "v": "m/s", "a": "m/s^2", "t": "s",
-    "x": "m", "L": "m H", "r": "m Ω", "R": "m Ω J/(mol·K)", "d": "m", "l": "m",
-    "F": "N", "N": "N 1", "h": "m J·s", "n": "mol 1", "c": "m/s J/(kg·K)",
+    "m": "kg 1", "M": "kg N·m", "g": "m/s^2", "v": "m/s", "a": "m/s^2", "t": "s",
+    "x": "m", "L": "m H", "r": "m Ω", "R": "m Ω J/(mol·K) /m", "d": "m", "l": "m",
+    "F": "N", "N": "N 1", "h": "m J·s", "n": "mol 1 /m", "c": "m/s J/(kg·K)",
     "e": "C 1", "q": "C J", "Q": "C J", "C": "F J/K", "V": "V m^3 m/s",
     "E": "J N/C V", "T": "s K N", "I": "A N·s", "k": "N/m J/K N·m^2/C^2",
     "B": "T", "P": "W Pa", "f": "Hz m", "p": "Pa kg·m/s", "U": "J V", "W": "J",
@@ -3157,8 +3163,11 @@ def _check_dimensions(doc, checker, overrides):
     table = _dimension_table(doc.problem, overrides)
     explicit = dict(overrides)
     _local_dimensions(doc, table, explicit)
-    # 自然数・整数として列挙した添字や次数は，質量などの既定値に優先。
-    for name in re.findall(r"([A-Za-z])=[01],\d,\d,", doc.all_math):
+    # 自然数・整数として列挙・宣言した添字や次数は，質量などの既定値に優先。
+    for name in re.findall(r"(?<![A-Za-z_])([A-Za-z])\s*=\s*[01]\s*,\s*[12](?:\s*,\s*[23])?\s*(?:,|⋯|…)", doc.all_math):
+        if name not in explicit:
+            table[name] = {_NODIM}
+    for name in re.findall(r"\$([A-Za-z])\$\s*(?:は|を)\s*(?:0以上の|正の|負でない)?(?:整数|自然数)", doc.text + "\n" + doc.problem):
         if name not in explicit:
             table[name] = {_NODIM}
     for m in doc.math:
@@ -3175,8 +3184,9 @@ def _check_dimensions(doc, checker, overrides):
                     mismatch = _dimension_conflict([chain[i-1][1], expr], table)
                 if mismatch is not None:
                     detail = " と ".join(map(_dimension_label, mismatch)) if mismatch else "どの候補でも不一致"
+                    level = "ERROR" if mismatch else "WARN"
                     doc.add("symbol-dimension", doc.line_of(m.at(pos)), m.raw,
-                            why=f"次元が合わない（{detail}）")
+                            why=f"次元が合わない（{detail}）", level=level)
                     break
 
 
@@ -3761,7 +3771,7 @@ LIMITS = [
     (BOTH, "**用語の取り違えの多く。** 正しい語どうしの取り違え（節と腹，静止摩擦と動摩擦，排反と独立など）は，値か条件が同じ文にあって食い違うときだけ出る。表に無い言い換えも出ない"),
     (MATH, "**結果だけを書いた範囲外の解法。** ロピタルの定理やテイラー展開で求めた値だけを，途中を書かずに示したもの"),
     (PHYS, "**力や向きの誤り。** はたらく力の数え落とし，符号と正の向きの食い違い，慣性力の入れ忘れ"),
-    (PHYS, "**文字式の次元。** 単位を見るのは，数値の式と答，名前か決まった文字の付いた量だけ。℃ と K の換算も見ない"),
+    (PHYS, "**文字式の次元。** 既定では数値の式と答だけを見る。`--dimensions` を付けると等式の文字式の次元整合を検査するが，無次元係数・符号・向き・不等式の両辺は検査せず，未知記号や多義文字が残る式は保留・WARN になる。℃ と K の換算も見ない"),
     (PHYS, "**有効数字の一部。** 末尾が 0 の整数（20 など）の桁数，途中で丸めすぎたこと"),
     (BOTH, "**検算の許容。** 丸めた値どうしの計算は末位の違いを許すので，それより小さい誤りは出ない"),
 ]
@@ -3793,6 +3803,11 @@ def rules_markdown(subject):
     for pattern, subjects, fix in SCOPE_WORDS:
         if subject in subjects:
             out.append("| `{}` | {} |".format(esc(pattern), esc(fix)))
+    out += ["", "## 追加検査（--mode / --logic / --dimensions 指定時）", "",
+            "| 検査 | 段階 | なぜか → 何に直すか・何と照らすか |", "|---|---|---|"]
+    for rid, (lv, subjects, why, fix) in OPTION_RULES.items():
+        if subject in subjects:
+            out.append("| {} | {} | {} |".format(rid, lv, esc(message(why, fix))))
     out += ["", "## 検査が見つけられない誤り", "", "書いた本人が，SKILL.md の「出力前の点検」で確かめる。", ""]
     out += ["- " + text for subjects, text in LIMITS if subject in subjects]
     return "\n".join(out) + "\n"
@@ -3800,11 +3815,6 @@ def rules_markdown(subject):
 
 def cmd_rules(args):
     sys.stdout.write(rules_markdown(args.subject))
-    if args.extended:
-        print("\n## 追加検査（オプション指定時のみ）\n")
-        for key, (level, subjects, why, fix) in OPTION_RULES.items():
-            if args.subject in subjects:
-                print(f"- {key} [{level}] {message(why, fix)}")
     return 0
 
 

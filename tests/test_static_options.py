@@ -90,8 +90,9 @@ class TestReasoning(unittest.TestCase):
 
     def test_non_refs(self):
         for text in ("① より", "図② より", "条件② から", "選択肢③ より", "②（東向き）",
+                     "状態① から状態② へ変化する。", "過程① より", "区間① より", "グラフ① より", "仮定① より",
                      "> ③ より\n", "\x60② から\x60", r"$$x=3\cdots②$$" + "\n② より"):
-            self.assertNotIn("eqno-undefined", findings(text, problem="①を示せ。", logic=True))
+            self.assertNotIn("eqno-undefined", findings(text, problem="①を示せ。", logic=True), text)
 
     def test_case_scopes(self):
         self.assertIn("case-number", findings("[1] $x>0$ のとき\n[3] $x<0$ のとき", logic=True))
@@ -131,8 +132,24 @@ class TestDimensions(unittest.TestCase):
         for f in (r"v=v_0+at", r"x=v_0t+\dfrac{1}{2}at^2", "v=0", "F=mg", "F=kx",
                   r"v=\sqrt{2gh}", r"T=2\pi\sqrt{\dfrac{m}{k}}", "Q=CV", "V=IR", "F=qvB",
                   r"v=f\lambda", r"E=hf", r"pV=nRT", r"\Delta U=nR\Delta T",
-                  r"\mu_0\varepsilon_0 c^2=1", r"v^2-0^2=2ax", "F=Z", "Z=mg"):
+                  r"\mu_0\varepsilon_0 c^2=1", r"v^2-0^2=2ax", "F=Z", "Z=mg",
+                  r"2nd=m\lambda", r"d\sin\theta=m\lambda", r"x=\dfrac{mL\lambda}{d}",
+                  r"\dfrac{r^2}{R}=m\lambda", r"B=\mu_0 n I", "M=Fl",
+                  r"\dfrac{1}{\lambda}=R\left(\dfrac{1}{2^2}-\dfrac{1}{n^2}\right)"):
             self.assertFalse(self.bad(f), f)
+        # 空白入り整数列挙・整数宣言でも誤検知しない（P1-3）
+        for extra in (r"$2nd=m\lambda$（$m=1,\ 2,\ \dots$）", r"$m$ は整数とする。$2nd=m\lambda$ である。"):
+            self.assertNotIn("symbol-dimension", findings(extra, "physics", dimensions=True), extra)
+
+    def test_ambiguous_is_warn_confirmed_is_error(self):
+        # 多義文字の意味が問題文や --dim で確定していない不一致は WARN，すべて確定している不一致は ERROR（P1-3）
+        self.assertEqual(findings("$F=mv^2$", "physics", dimensions=True).get("symbol-dimension"), "WARN")
+        self.assertEqual(
+            findings("$F=mv^2$", "physics", problem="質量 $m$ の物体に力 $F$ がはたらき，速さ $v$ で動く。", dimensions=True).get("symbol-dimension"),
+            "ERROR",
+        )
+        dims = list(map(hs._dim_arg, ("u=m", "a=m/s^2", "t=s")))
+        self.assertEqual(findings("$u=at$", "physics", dimensions=True, dim=dims).get("symbol-dimension"), "ERROR")
 
     def test_trig_and_wave(self):
         self.assertFalse(self.bad(r"F=mg\sin\theta"))

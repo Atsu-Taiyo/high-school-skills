@@ -27,6 +27,14 @@ def variable(name, positive):
     return sp.Symbol(name, positive=True) if name in positive else sp.Symbol(name, real=True)
 
 
+def _check_rational_size(value):
+    if value.is_Rational:
+        bits = max(abs(int(value.p)).bit_length(), abs(int(value.q)).bit_length())
+        if bits > 4000:
+            raise ValueError("数が大きすぎる")
+    return value
+
+
 def expression(source, positive=()):
     """文字列を SymPy に渡さない。許可した AST の節から式を組み立てる。"""
     if len(source) > 300 or not re.fullmatch(r"[a-zA-Z0-9_ +*/^().-]+", source):
@@ -44,19 +52,25 @@ def expression(source, positive=()):
         if isinstance(node, ast.Constant):
             raw = ast.get_source_segment(source, node)
             if re.fullmatch(r"\d+(?:\.\d+)?", raw):
-                return sp.Rational(raw)
+                return _check_rational_size(sp.Rational(raw))
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
             return -read(node.operand) if isinstance(node.op, ast.USub) else read(node.operand)
         if isinstance(node, ast.BinOp):
             a, b = read(node.left), read(node.right)
             if type(node.op) in BINARY:
-                return BINARY[type(node.op)](a, b)
+                return _check_rational_size(BINARY[type(node.op)](a, b))
             if isinstance(node.op, ast.Pow):
                 if b.is_number and (not b.is_finite or abs(b) > 1000):
                     raise ValueError("指数が大きすぎる")
-                if a.is_Integer and b.is_Integer and abs(int(b)) * int(a).bit_length() > 12000:
-                    raise ValueError("整数が大きすぎる")
-                return a ** b
+                if a.is_Rational and b.is_Integer:
+                    bits = max(abs(int(a.p)).bit_length(), abs(int(a.q)).bit_length())
+                    if abs(int(b)) * bits > 4000:
+                        raise ValueError("数が大きすぎる")
+                elif a.is_Rational and b.is_Rational:
+                    bits = max(abs(int(a.p)).bit_length(), abs(int(a.q)).bit_length())
+                    if abs(int(b.p)) * bits > 4000 or abs(int(b.q)) > 100:
+                        raise ValueError("数が大きすぎる")
+                return _check_rational_size(a ** b)
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                 and node.func.id in FUNCTIONS and len(node.args) == 1 and not node.keywords):
             return FUNCTIONS[node.func.id](read(node.args[0]))
@@ -66,6 +80,21 @@ def expression(source, positive=()):
     if result.has(sp.zoo, sp.nan):
         raise ValueError("未定義")
     return result
+
+
+def compare(actual, expected):
+    """固定した点で不一致の実例を先に探し，判定が乱数の標本に左右されないようにする。"""
+    gap = sp.simplify(actual - expected)
+    if gap == 0:
+        return True
+    names = sorted(gap.free_symbols, key=str)
+    for shift in range(4):
+        point = {x: sp.Rational(7 * (i + 1) + 3 * shift, 5) * (1 if x.is_positive or shift % 2 else -1)
+                 for i, x in enumerate(names)}
+        value = gap.subs(point).evalf(30)
+        if value.is_real and value.is_finite and abs(value) > sp.Float("1e-15"):
+            return False
+    return gap.equals(0)
 
 
 def check(args):
@@ -142,7 +171,11 @@ def main(argv=None):
             p.add_argument("--side", choices=("both", "+", "-"), default="both")
         if key == "value":
             p.add_argument("--set", action="append", required=True, metavar="NAME=VALUE")
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    # 負号で始まる数式引数（-sin(x), -1/x^2 など）をオプションと誤認させない。
+    norm_argv = [(" " + tok) if tok.startswith("-") and tok != "-h" and not tok.startswith("--") else tok
+                 for tok in raw_argv]
+    args = parser.parse_args(norm_argv)
     status = 0
     try:
         for label, actual, expected in check(args):
@@ -153,7 +186,7 @@ def main(argv=None):
             elif actual in (sp.oo, -sp.oo) or expected in (sp.oo, -sp.oo):
                 match = False
             else:
-                match = sp.simplify(actual - expected).equals(0)
+                match = compare(actual, expected)
             code = 2 if match is None else int(not match)
             print(label, ("OK", "DIFF", "UNKNOWN")[code], actual, "/", expected)
             status = max(status, code)

@@ -500,6 +500,8 @@ class TestCalc(unittest.TestCase):
     def test_denied_equation_is_not_an_error(self):
         self.assertNotIn("calc", ids(answer("$1+1=3$ となり矛盾する。")))
         self.assertNotIn("calc", ids(answer("$0=2$ となり，これを満たす実数 $t$ は存在しない。")))
+        # 判別式などの計算違いは「存在しない」が後に続いていても必ず検出する（P2-3）
+        self.assertIn("calc", ids(answer("$D=(-2)^{2}-4\\cdot 1\\cdot 3=-6<0$ より，共有点は存在しない。"), level="ERROR"))
 
 
 class TestFirstSeenKinds(unittest.TestCase):

@@ -34,11 +34,14 @@ class TestSymcheck(unittest.TestCase):
     def test_identity(self):
         self.verify(0, "identity", "(x+y)^2", "x**2+2*x*y+y^2")
         self.verify(1, "identity", "sqrt(x^2)", "x")
+        self.verify(1, "identity", "sqrt(x)", "x")
         self.verify(0, "identity", "sqrt(x^2)", "x", "--positive", "x")
         self.verify(0, "identity", "0.1+0.2", "3/10")
 
     def test_differentiation(self):
         self.verify(0, "diff", "t*sin(t)", "sin(t)+t*cos(t)", "--var", "t")
+        self.verify(0, "diff", "cos(x)", "-sin(x)")
+        self.verify(0, "diff", "1/x", "-1/x^2")
         self.verify(1, "diff", "x^3", "2*x^2")
 
     def test_integrals(self):
@@ -66,5 +69,6 @@ class TestSymcheck(unittest.TestCase):
 
     def test_no_code_or_silent_unknowns(self):
         for expr in ("__import__('os')", "x.__class__", "sin.__call__(x)", "abc(x)", "f[0]",
-                     "x+", "2**10000000", "x"*400, "True", "1/0"):
+                     "x+", "2**10000000", "((1.5^1000)^1000)^1000", "((2^100)^100)^100",
+                     "x"*400, "True", "1/0"):
             self.verify(2, "identity", expr, "1")
