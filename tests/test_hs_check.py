@@ -347,6 +347,7 @@ class TestForm(unittest.TestCase):
             "**解答**\n\n$x=1$ である。\n\n**答**　$(a,b)$ は\n$$\n(1,2)\n$$\n",
             "**解答**\n\n$x=1$ である。\n\n**答**\n$$\ny\\geqq 0\n$$\nただし，境界はすべて含む。\n",
             "**解答**\n\n$x=1$ である。\n\n**答**\n\n(1) 光路差は $2nd$。位相差は $0$。\n\n(2) $d=\\dfrac{\\lambda}{4n}$\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**　(1) $x=1$\n\n　　　(2) $y=2$\n",
         ):
             self.assertNotIn("after-answer", ids(ok_multi), ok_multi)
 

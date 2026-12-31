@@ -3235,6 +3235,7 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
         last = answer_lines[-1]
         after_head = ANSWER_RE.sub("", lines[last - 1]).strip()
         bare = not after_head
+        sub_cont = bool(re.match(r"^[（(]1[)）]", after_head))
         lead_in = bare or bool(re.search(r"(?:は|[:：]|次の(?:とおり|ようになる)[。．]?)$", after_head))
         for i in range(last, body_end):
             l = lines[i].strip()
@@ -3244,6 +3245,7 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
                 doc.add("memo", i + 1, l)
                 break
             if (lead_in and (i + 1 in doc.display_lines or re.match(r"^(?:ただし[，,、]|境界(?:線)?は)", l))) \
+                    or (sub_cont and re.match(r"^[（(]\d+[)）]", l)) \
                     or (bare and ("。" not in _prose(doc, i + 1) or re.match(r"^[（(]\d+[)）]", l))):
                 continue  # 「**答**」の直後に続く複数行の答（別行の数式・境界条件・小問ごとの答）
             doc.add("after-answer", i + 1, l)
