@@ -508,7 +508,14 @@ def _mask_code(text):
 def _mask_quotes(text, problem):
     """問題文の引用を空白にする。引用の記号（>）の行，「問題」の見出しから「解答」の見出しまで，問題文と同じ行。"""
     head = r"^[ \t]*(?:#{1,6}[ \t]*|\*\*|【)[ \t]*"
-    ranges = [m.span() for m in re.finditer(r"(?m)^[ \t]*>[^\n]*$", text)]
+    ranges = []
+    in_display, pos = False, 0
+    for line in text.split("\n"):
+        if not in_display and re.match(r"^[ \t]*>", line):
+            ranges.append((pos, pos + len(line)))
+        elif len(re.findall(r"(?<!\\)\$\$", line)) % 2 == 1:
+            in_display = not in_display
+        pos += len(line) + 1
     m = re.search(r"(?m)" + head + r"問題(?:文)?[ \t]*(?:\*\*|】)?[ \t]*$", text)
     if m:
         end = re.compile(r"(?m)" + head + r"解答").search(text, m.end())
@@ -1325,7 +1332,7 @@ class Eval:
         v, got = 1.0, False
         while self.i < self.n:
             if not (self.s[self.i].isalnum() or re.match(r"\\(?:frac|sqrt|pi|surd)(?![A-Za-z])|" + _GREEK, self.s[self.i:])) \
-                    or (got and _COMB.match(self.s, self.i)):
+                    or (got and (_COMB.match(self.s, self.i) or re.match(r"\\(?:sqrt|surd)(?![A-Za-z])", self.s[self.i:]))):
                 break
             v, got = v * self.factor().v, True
         if not got:
@@ -2462,7 +2469,7 @@ def _check_quantities(doc, checker):
             named = re.search(r"(?:は|が|=|:|：)$", clause) and qty
             if not has_unit and not zero and "°" not in m.s and not _NO_UNIT.search(clause + tail[:6]) and "/" not in expr:
                 if ln in answers and (lit[1] and not ratio or named) and not (len(cs) > 1 and r"\mathrm" in m.s) or (named and re.match(r"^(?:である|となる|。)", tail)):
-                    if not (chain[0][1].startswith(("e", "n", "\\mu", "\\eta")) and len(chain) > 1):
+                    if not (len(chain) > 1 and chain[0][1].startswith(("e", "n", "\\mu", "\\eta", "\\sin", "\\cos", "\\tan", "\\log"))):
                         doc.add("unit-missing", ln, (clause + _show(expr))[-50:])
     for ln in sorted(answers):
         a = doc.starts[ln - 1]
@@ -3226,17 +3233,20 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
             doc.add("answer-inline", i, l)
     if answer_lines:
         last = answer_lines[-1]
-        bare = not ANSWER_RE.sub("", lines[last - 1]).strip()
+        after_head = ANSWER_RE.sub("", lines[last - 1]).strip()
+        bare = not after_head
+        lead_in = bare or bool(re.search(r"(?:は|[:：]|次の(?:とおり|ようになる)[。．]?)$", after_head))
         for i in range(last, body_end):
             l = lines[i].strip()
             if not l:
                 continue
-            if bare and "。" not in _prose(doc, i + 1) and not re.match(r"^[（(]?\s*(?:確認|検算|補足|注|※|参考)", l):
-                continue  # 「**答**」だけの行の後に並べた答（場合分けの答など）
             if re.match(r"^[（(]?\s*(?:確認|検算|補足|注|※|参考)", l):
                 doc.add("memo", i + 1, l)
-            else:
-                doc.add("after-answer", i + 1, l)
+                break
+            if (lead_in and (i + 1 in doc.display_lines or re.match(r"^(?:ただし[，,、]|境界(?:線)?は)", l))) \
+                    or (bare and ("。" not in _prose(doc, i + 1) or re.match(r"^[（(]\d+[)）]", l))):
+                continue  # 「**答**」の直後に続く複数行の答（別行の数式・境界条件・小問ごとの答）
+            doc.add("after-answer", i + 1, l)
             break
     # 返答の末尾（最後の **答** の後の --- より後）は「検査：ERROR n 件・WARN n 件」の1行だけ
     if sep_after:
@@ -3251,6 +3261,7 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
     # 行ごと
     eq_series = {}
     blocks, current = [], {"numbered": [], "displays": []}
+    note_start = next((ln for ln, kind in heads.items() if kind == "note"), None) if heads is not None else None
     if heads is not None:
         body_end = end - 1
     for i, l in enumerate(lines[:body_end], 1):
@@ -3259,7 +3270,8 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
         if i in doc.display_lines and not l.lstrip().startswith("$$"):
             continue
         if re.match(r"^\s{0,3}(?:[-*+]|\d+\.)\s+\S", l) and not re.match(r"^\s*(?:-{3,}|\*{3,})\s*$", l):
-            doc.add("bullet", i, l)
+            if note_start is None or i < note_start:
+                doc.add("bullet", i, l)
         if re.match(r"^\s*(?:#{1,6}\s*|\*\*|【|［|\[)?\s*" + SECTION_WORDS + r"\s*(?:\*\*|】|］|\])?\s*[:：]?\s*(?:\*\*)?\s*$", l) \
                 or re.match(r"^\s*(?:\*\*|【)?" + SECTION_WORDS + r"(?:\*\*|】)?\s*[:：]", l):
             doc.add("sections", i, l)
