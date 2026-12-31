@@ -513,7 +513,7 @@ def _mask_quotes(text, problem):
     for line in text.split("\n"):
         if not in_display and re.match(r"^[ \t]*>", line):
             ranges.append((pos, pos + len(line)))
-        elif re.match(r"\s*\$\$|.*\$\$\s*$", line) and len(re.findall(r"(?<!\\)\$\$", line)) % 2 == 1:
+        elif (in_display or re.match(r"\s*\$\$|.*\$\$\s*$", line)) and len(re.findall(r"(?<!\\)\$\$", line)) % 2 == 1:
             in_display = not in_display
         pos += len(line) + 1
     m = re.search(r"(?m)" + head + r"問題(?:文)?[ \t]*(?:\*\*|】)?[ \t]*$", text)

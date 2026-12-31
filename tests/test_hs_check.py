@@ -569,8 +569,9 @@ class TestFirstSeenKinds(unittest.TestCase):
         # 対数＋根号の誤計算は見逃さず calc ERROR にする
         for bad_log in ("$\\log_{2}4\\sqrt{2}=2\\sqrt{2}$", "$\\log 2\\sqrt{2}=\\sqrt{2}\\log 2$"):
             self.assertIn("calc", ids(answer(bad_log), level="ERROR"), bad_log)
-        # 隣り合う文中数式 $a$$b$ で別行数式の中と誤認せず，直後の引用行（>）を引き続き除外する
+        # 隣り合う文中数式 $a$$b$ や，複数行 $$ を閉じた直後に本文が続く行でも，後続の引用行（>）を引き続き除外する
         self.assertNotIn("scope-arc", ids(answer("$a$$b$\n> $\\arcsin x$ を求める。\n")))
+        self.assertNotIn("scope-arc", ids(answer("$$\nx=1$$ である。\n> $\\arcsin x$ を求める。\n")))
         # 三角関数単体の値（無次元）は unit-missing にせず，積を含む物理量の単位抜けは見逃さない
         self.assertNotIn("unit-missing", ids(answer("張力は $\\cos\\theta=-1$ となる最高点で最小となる。"), "physics"))
         for bad_unit in ("張力は $\\cos\\theta\\times 9.8=4.9$ である。", "張力は $\\sin\\theta\\cdot mg=4.9$ となる。"):
