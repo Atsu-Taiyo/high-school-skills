@@ -513,7 +513,7 @@ def _mask_quotes(text, problem):
     for line in text.split("\n"):
         if not in_display and re.match(r"^[ \t]*>", line):
             ranges.append((pos, pos + len(line)))
-        elif len(re.findall(r"(?<!\\)\$\$", line)) % 2 == 1:
+        elif re.match(r"\s*\$\$|.*\$\$\s*$", line) and len(re.findall(r"(?<!\\)\$\$", line)) % 2 == 1:
             in_display = not in_display
         pos += len(line) + 1
     m = re.search(r"(?m)" + head + r"問題(?:文)?[ \t]*(?:\*\*|】)?[ \t]*$", text)
@@ -1323,7 +1323,7 @@ class Eval:
         inner = Eval(body, self.env, self.approx, self.shift, self.gauss)
         return inner.run()
 
-    def arg(self):
+    def arg(self, name=""):
         """関数の引数。(…) か，文字・数・分数・π の積。"""
         if self.peek("("):
             return self.paren("(").v
@@ -1332,7 +1332,9 @@ class Eval:
         v, got = 1.0, False
         while self.i < self.n:
             if not (self.s[self.i].isalnum() or re.match(r"\\(?:frac|sqrt|pi|surd)(?![A-Za-z])|" + _GREEK, self.s[self.i:])) \
-                    or (got and (_COMB.match(self.s, self.i) or re.match(r"\\(?:sqrt|surd)(?![A-Za-z])", self.s[self.i:]))):
+                    or (got and (_COMB.match(self.s, self.i) or name in ("sin", "cos", "tan")
+                                 and re.search(r"(?:(?<![A-Za-z\\])[A-Za-z]|\\(?!pi)[A-Za-z]+) ?$", self.s[:self.i])
+                                 and re.match(r"\\(?:sqrt|surd)(?![A-Za-z])", self.s[self.i:]))):
                 break
             v, got = v * self.factor().v, True
         if not got:
@@ -1351,7 +1353,7 @@ class Eval:
             if power == -1:
                 raise Unknown("逆関数")
         group = self.peek("(")
-        x = self.arg()
+        x = self.arg(name)
         while name == "log" and group and self.peek("("):       # \log_{2}(x-1)(x+1) は積の対数
             x *= self.paren("(").v
         key = "\\" + name + self.s[start:self.i].replace("{", "").replace("}", "")
@@ -2469,7 +2471,9 @@ def _check_quantities(doc, checker):
             named = re.search(r"(?:は|が|=|:|：)$", clause) and qty
             if not has_unit and not zero and "°" not in m.s and not _NO_UNIT.search(clause + tail[:6]) and "/" not in expr:
                 if ln in answers and (lit[1] and not ratio or named) and not (len(cs) > 1 and r"\mathrm" in m.s) or (named and re.match(r"^(?:である|となる|。)", tail)):
-                    if not (len(chain) > 1 and chain[0][1].startswith(("e", "n", "\\mu", "\\eta", "\\sin", "\\cos", "\\tan", "\\log"))):
+                    if not (len(chain) > 1 and chain[0][1].startswith(("e", "n", "\\mu", "\\eta"))
+                            or len(chain) > 1 and re.match(r"\\(?:sin|cos|tan|log)", chain[0][1])
+                            and not re.search(r"[×·*]|\\(?:times|cdot)", chain[0][1])):
                         doc.add("unit-missing", ln, (clause + _show(expr))[-50:])
     for ln in sorted(answers):
         a = doc.starts[ln - 1]
@@ -3244,9 +3248,10 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
             if re.match(r"^[（(]?\s*(?:確認|検算|補足|注|※|参考)", l):
                 doc.add("memo", i + 1, l)
                 break
-            if (lead_in and (i + 1 in doc.display_lines or re.match(r"^(?:ただし[，,、]|境界(?:線)?は)", l))) \
+            derive = re.search(r"(?:よって|ゆえに|したがって)[，,、 $]|代入すると|なぜなら", l)
+            if not derive and ((lead_in and (i + 1 in doc.display_lines or re.match(r"^(?:ただし[，,、]|境界(?:線)?は)", l))) \
                     or (sub_cont and re.match(r"^[（(]\d+[)）]", l)) \
-                    or (bare and ("。" not in _prose(doc, i + 1) or re.match(r"^[（(]\d+[)）]", l))):
+                    or (bare and ("。" not in _prose(doc, i + 1) or re.match(r"^[（(]\d+[)）]", l)))):
                 continue  # 「**答**」の直後に続く複数行の答（別行の数式・境界条件・小問ごとの答）
             doc.add("after-answer", i + 1, l)
             break
