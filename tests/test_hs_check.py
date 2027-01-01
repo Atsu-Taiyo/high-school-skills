@@ -356,6 +356,7 @@ class TestForm(unittest.TestCase):
             "**解答**\n\n$x=1$ である。\n\n**答**　(1) $x=1$\n\n(2) $x=1$ を代入すると $y=2$。よって $y=2$ である。\n",
             "**解答**\n\n$x=1$ である。\n\n**答**\n\n(2) $x=1$ を代入すると $y=2$。よって $y=2$ である。\n",
             "**解答**\n\n$x=1$ である。\n\n**答**\n$$\ny\\geqq 0\n$$\nただし，なぜなら $x=1$ だから。よって成り立つ。\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**　$x=1$，\n$$\ny=x+1=2\n$$\n",
         ):
             self.assertIn("after-answer", ids(bad_after, level=STYLE), bad_after)
 
@@ -567,6 +568,9 @@ class TestFirstSeenKinds(unittest.TestCase):
                      "$\\sin 30^{\\circ}\\sqrt{3}=\\dfrac{\\sqrt{3}}{2}$",
                      "$\\tan\\dfrac{\\pi}{3}\\sqrt{3}=3$",
                      "$\\sin\\theta_{1}\\sqrt{\\dfrac{m}{k}}=\\sin\\theta_{1}\\sqrt{\\dfrac{m}{k}}$",
+                     "$\\cos\\dfrac{1}{2}\\sqrt{8}=\\cos\\sqrt{2}$",
+                     "$\\sin\\sqrt{2}\\sqrt{3}=\\sin\\sqrt{6}$",
+                     "$\\sin\\dfrac{\\sqrt{2}}{2}\\sqrt{2}=\\sin 1$",
                      "$\\log_{2}4\\sqrt{2}=\\dfrac{5}{2}$",
                      "$\\log 2\\sqrt{2}=\\dfrac{3}{2}\\log 2$",
                      "$\\log_{3}9\\sqrt{3}=\\dfrac{5}{2}$",

@@ -26,7 +26,7 @@
 このファイルは high-school-math-answers/scripts/ と high-school-physics-answers/scripts/ に同じものを置く
 （どちらのスキルも単独で配置できるように）。正は math 側で，2つが同じであることをテストで確かめる。
 """
-__version__ = "2.0.0"
+__version__ = "2.2.0"
 
 import sys
 from fractions import Fraction
@@ -1333,7 +1333,7 @@ class Eval:
         while self.i < self.n:
             if not (self.s[self.i].isalnum() or re.match(r"\\(?:frac|sqrt|pi|surd)(?![A-Za-z])|" + _GREEK, self.s[self.i:])) \
                     or (got and (_COMB.match(self.s, self.i) or name in ("sin", "cos", "tan")
-                                 and re.search(r"(?:(?<![A-Za-z\\])[A-Za-z]|\\[A-Za-z]+|[}°]) ?$", self.s[:self.i])
+                                 and re.search(r"(?:(?<![A-Za-z\\])[A-Za-z]|\\[A-Za-z]+|°|_\{[^{}]*\}|\\frac\{[^{}]*(?:\\[A-Za-z]+|[A-Za-z])[^{}]*\}\{\d+\}) ?$", self.s[:self.i])
                                  and re.match(r"\\(?:sqrt|surd)(?![A-Za-z])", self.s[self.i:]))):
                 break
             v, got = v * self.factor().v, True
@@ -3050,9 +3050,9 @@ def _dimension_label(dim):
 class _DimEval(Eval):
     """Eval の積・商・括弧読みを共用。値の代入はせず，各項の次元だけを計算する。"""
 
-    def __init__(self, s, env, funcs=()):
+    def __init__(self, s, env, funcs=(), as_func=True):
         super().__init__(s, env)
-        self.funcs = funcs
+        self.funcs, self.as_func = funcs, as_func
 
     def expr(self):
         if not self.take("-"):
@@ -3114,7 +3114,7 @@ class _DimEval(Eval):
             if name in self.funcs:
                 pos = self.i
                 body = self.raw_group("(", ")")
-                if not re.search(r"[+-]", body):
+                if self.as_func or re.fullmatch(r"[A-Za-z] ?", body):
                     if name not in self.env:
                         raise Unknown(name)
                     return Q(1, dims=self.env[name])
@@ -3138,13 +3138,21 @@ def _dimension_environments(expressions, table):
 
 
 def _dimension_conflict(expressions, table, funcs=()):
+    """X(…) は関数と積の両方で読み，どちらでも矛盾したときだけ指摘する。"""
+    found = _dimension_conflict_as(expressions, table, funcs, True)
+    if found is None or not funcs:
+        return found
+    return found if _dimension_conflict_as(expressions, table, funcs, False) is not None else None
+
+
+def _dimension_conflict_as(expressions, table, funcs, as_func):
     """全候補で矛盾したときだけ指摘。読めない式や数値代入は保留。"""
     checked, conflict = 0, None
     for env in _dimension_environments(expressions, table):
         checked += 1
         values, conflict = [], None
         for s in expressions:
-            ev = _DimEval(s, env, funcs)
+            ev = _DimEval(s, env, funcs, as_func)
             ev.conflict = None
             try:
                 q = ev.run()
@@ -3254,7 +3262,7 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
         after_head = ANSWER_RE.sub("", lines[last - 1]).strip()
         bare = not after_head
         sub_cont = bool(re.match(r"^[（(]1[)）]", after_head))
-        lead_in = bare or bool(re.search(r"(?:は|[:：，,、]|次の(?:とおり|ようになる)[。．]?)$", after_head))
+        lead_in = bare or bool(re.search(r"(?:は|[:：]|(?:とき|場合|ならば|なら)[，,、]|次の(?:とおり|ようになる)[。．]?)$", after_head))
         for i in range(last, body_end):
             l = lines[i].strip()
             if not l:

@@ -187,16 +187,19 @@ class TestDimensions(unittest.TestCase):
         text = r"$r=\dfrac{m}{M}$ とおく。$F=rmg$ である。"
         self.assertNotIn("symbol-dimension", findings(text, "physics", dimensions=True))
         self.assertIn("symbol-dimension", findings(text.replace("rmg", "rm"), "physics", dimensions=True))
-        # 関数記法 Q(V) と積 p(V-V_0) の両立（関数として定義された記号の単項引数は次元を維持し，差・和を含む積も壊さない）
+        # 関数記法 Q(V) と積 p(V-V_0) の両立（関数・積の両解釈で矛盾するときだけ指摘）
         thermo_ok = (r"$Q(V)=\dfrac{2p_0}{V_0}(V-V_0)(4V_0-V)$ より，"
                      r"$Q\left(\dfrac{5}{2}V_0\right)=\dfrac{9}{2}p_0V_0$，$Q(3V_0)=4p_0V_0$ である。")
         self.assertNotIn("symbol-dimension", findings(thermo_ok, "physics", dimensions=True))
         thermo_bad = r"$Q(V)=\dfrac{3}{2}p_0$ である。"
         self.assertIn("symbol-dimension", findings(thermo_bad, "physics", dimensions=True))
-        mixed_ok = r"$p(V)=p_0\dfrac{V_0}{V}$，$W=p(V-V_0)$ である。"
+        mixed_ok = r"$p(V)=p_0\dfrac{V_0}{V}$，$W=p(V-V_0)$，$W=p(3V_0)$ である。"
         self.assertNotIn("symbol-dimension", findings(mixed_ok, "physics", dimensions=True))
         mixed_bad = r"$p(V)=p_0\dfrac{V_0}{V}$，$F=p(V-V_0)$ である。"
         self.assertIn("symbol-dimension", findings(mixed_bad, "physics", dimensions=True))
+        self.assertNotIn("symbol-dimension", findings(r"$x(t)=A\sin\omega t$，$x(t+T)=x(t)$ である。", "physics", dimensions=True))
+        self.assertNotIn("symbol-dimension", findings(r"$v(t+\Delta t)-v(t)=a\Delta t$ である。", "physics", dimensions=True))
+        self.assertIn("symbol-dimension", findings(r"$v(t)=gt^{2}$ である。", "physics", dimensions=True))
 
     def test_invalid_options(self):
         for item in ("x=garbage", "x=m/", "x=", "1=m", "x=(m", "u=m//s"):
