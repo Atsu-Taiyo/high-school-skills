@@ -345,6 +345,7 @@ class TestForm(unittest.TestCase):
         # **答** に続く別行の数式・境界条件・小問ごとの散文答は after-answer にしない
         for ok_multi in (
             "**解答**\n\n$x=1$ である。\n\n**答**　$(a,b)$ は\n$$\n(1,2)\n$$\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**　$n$ を $20$ で割った余りが $r$ のとき，\n$$\n20r+1\n$$\n",
             "**解答**\n\n$x=1$ である。\n\n**答**\n$$\ny\\geqq 0\n$$\nただし，境界はすべて含む。\n",
             "**解答**\n\n$x=1$ である。\n\n**答**\n\n(1) 光路差は $2nd$。位相差は $0$。\n\n(2) $d=\\dfrac{\\lambda}{4n}$\n",
             "**解答**\n\n$x=1$ である。\n\n**答**　(1) $x=1$\n\n　　　(2) $y=2$\n",
@@ -560,14 +561,23 @@ class TestFirstSeenKinds(unittest.TestCase):
                      "真数は正であるから $x>1$。$\\log_{2}(x-1)+\\log_{2}(x+1)=\\log_{2}(x-1)(x+1)=\\log_{2}(x^{2}-1)$ である。",
                      "$$\n\\int_{0}^{x}t\\,dt\n>\\frac{x^{2}}{3}\n$$",
                      "$v_{\\max}=\\dfrac{mg\\sin\\theta}{k}\\sqrt{\\dfrac{k}{m}}=g\\sin\\theta\\sqrt{\\dfrac{m}{k}}$",
+                     "$\\sin\\dfrac{\\pi}{6}\\sqrt{3}=\\dfrac{\\sqrt{3}}{2}$",
+                     "$\\cos\\dfrac{\\pi}{3}\\sqrt{2}=\\dfrac{\\sqrt{2}}{2}$",
+                     "$\\sin\\dfrac{2}{3}\\pi\\sqrt{3}=\\dfrac{3}{2}$",
+                     "$\\sin 30^{\\circ}\\sqrt{3}=\\dfrac{\\sqrt{3}}{2}$",
+                     "$\\tan\\dfrac{\\pi}{3}\\sqrt{3}=3$",
+                     "$\\sin\\theta_{1}\\sqrt{\\dfrac{m}{k}}=\\sin\\theta_{1}\\sqrt{\\dfrac{m}{k}}$",
                      "$\\log_{2}4\\sqrt{2}=\\dfrac{5}{2}$",
                      "$\\log 2\\sqrt{2}=\\dfrac{3}{2}\\log 2$",
                      "$\\log_{3}9\\sqrt{3}=\\dfrac{5}{2}$",
                      "$\\log_{10}2\\sqrt{5}=\\log_{10}2+\\dfrac{1}{2}\\log_{10}5$",
                      "$\\dfrac{1}{2}\\log 12=\\log 2\\sqrt{3}$"):
             self.assertEqual(ids(answer(line)) & {"calc", "algebra", "display-blank"}, set(), line)
-        # 対数＋根号の誤計算は見逃さず calc ERROR にする
-        for bad_log in ("$\\log_{2}4\\sqrt{2}=2\\sqrt{2}$", "$\\log 2\\sqrt{2}=\\sqrt{2}\\log 2$"):
+        # 対数＋根号・三角関数＋根号の誤計算は見逃さず calc ERROR にする
+        for bad_log in ("$\\log_{2}4\\sqrt{2}=2\\sqrt{2}$",
+                        "$\\log 2\\sqrt{2}=\\sqrt{2}\\log 2$",
+                        "$\\sin\\dfrac{\\pi}{6}\\sqrt{3}=\\dfrac{1}{2}$",
+                        "$\\sin 30^{\\circ}\\sqrt{3}=\\dfrac{3}{2}$"):
             self.assertIn("calc", ids(answer(bad_log), level="ERROR"), bad_log)
         # 隣り合う文中数式 $a$$b$ や，複数行 $$ を閉じた直後に本文が続く行でも，後続の引用行（>）を引き続き除外する
         self.assertNotIn("scope-arc", ids(answer("$a$$b$\n> $\\arcsin x$ を求める。\n")))

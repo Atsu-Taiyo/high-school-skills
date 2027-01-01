@@ -1333,7 +1333,7 @@ class Eval:
         while self.i < self.n:
             if not (self.s[self.i].isalnum() or re.match(r"\\(?:frac|sqrt|pi|surd)(?![A-Za-z])|" + _GREEK, self.s[self.i:])) \
                     or (got and (_COMB.match(self.s, self.i) or name in ("sin", "cos", "tan")
-                                 and re.search(r"(?:(?<![A-Za-z\\])[A-Za-z]|\\(?!pi)[A-Za-z]+) ?$", self.s[:self.i])
+                                 and re.search(r"(?:(?<![A-Za-z\\])[A-Za-z]|\\[A-Za-z]+|[}°]) ?$", self.s[:self.i])
                                  and re.match(r"\\(?:sqrt|surd)(?![A-Za-z])", self.s[self.i:]))):
                 break
             v, got = v * self.factor().v, True
@@ -3050,6 +3050,10 @@ def _dimension_label(dim):
 class _DimEval(Eval):
     """Eval の積・商・括弧読みを共用。値の代入はせず，各項の次元だけを計算する。"""
 
+    def __init__(self, s, env, funcs=()):
+        super().__init__(s, env)
+        self.funcs = funcs
+
     def expr(self):
         if not self.take("-"):
             self.take("+")
@@ -3104,8 +3108,17 @@ class _DimEval(Eval):
             raise Unknown("未対応")
         self.i = match.end()
         name = match[0].replace(" ", "")
-        if self.peek("(") and name in ("f", "g", "h", "F", "P", "E", "V"):
-            raise Unknown("関数か積か不明")
+        if self.peek("("):
+            if name in ("f", "g", "h", "F", "P", "E", "V"):
+                raise Unknown("関数か積か不明")
+            if name in self.funcs:
+                pos = self.i
+                body = self.raw_group("(", ")")
+                if not re.search(r"[+-]", body):
+                    if name not in self.env:
+                        raise Unknown(name)
+                    return Q(1, dims=self.env[name])
+                self.i = pos
         if name not in self.env:
             raise Unknown(name)
         return Q(1, dims=self.env[name])
@@ -3124,14 +3137,14 @@ def _dimension_environments(expressions, table):
         yield dict(zip(names, dims))
 
 
-def _dimension_conflict(expressions, table):
+def _dimension_conflict(expressions, table, funcs=()):
     """全候補で矛盾したときだけ指摘。読めない式や数値代入は保留。"""
     checked, conflict = 0, None
     for env in _dimension_environments(expressions, table):
         checked += 1
         values, conflict = [], None
         for s in expressions:
-            ev = _DimEval(s, env)
+            ev = _DimEval(s, env, funcs)
             ev.conflict = None
             try:
                 q = ev.run()
@@ -3148,7 +3161,7 @@ def _dimension_conflict(expressions, table):
     return conflict if checked <= 1 else ()  # 複数の候補の一つを断定して表示しない
 
 
-def _local_dimensions(doc, table, overrides):
+def _local_dimensions(doc, table, overrides, funcs=()):
     """明示した置き換えでは文字の慣用より定義を優先する。曖昧なときは推定を控える。"""
     for m in doc.math:
         if not re.match(r"と(?:おく|置く|おけば|置けば)", doc.prose_at(m.start, m.end)[1]):
@@ -3158,7 +3171,7 @@ def _local_dimensions(doc, table, overrides):
             continue
         possible = set()
         for env in _dimension_environments([rhs], table):
-            ev = _DimEval(rhs, env)
+            ev = _DimEval(rhs, env, funcs)
             ev.conflict = None
             try:
                 value = ev.run()
@@ -3173,7 +3186,8 @@ def _local_dimensions(doc, table, overrides):
 def _check_dimensions(doc, checker, overrides):
     table = _dimension_table(doc.problem, overrides)
     explicit = dict(overrides)
-    _local_dimensions(doc, table, explicit)
+    funcs = {m.group(1) for m in re.finditer(r"(?<![A-Za-z_\\])([A-Za-z])\s*\(\s*[A-Za-z]\s*\)", doc.all_math)}
+    _local_dimensions(doc, table, explicit, funcs)
     # 自然数・整数として列挙・宣言した添字や次数は，質量などの既定値に優先。
     for name in re.findall(r"(?<![A-Za-z_])([A-Za-z])\s*=\s*[01]\s*,\s*[12](?:\s*,\s*[23])?\s*(?:,|⋯|…)", doc.all_math):
         if name not in explicit:
@@ -3190,9 +3204,9 @@ def _check_dimensions(doc, checker, overrides):
                     continue
                 mismatch = None
                 if "+" in expr or "-" in expr:
-                    mismatch = _dimension_conflict([expr], table)
+                    mismatch = _dimension_conflict([expr], table, funcs)
                 if mismatch is None and rel in ("=", "≒") and i and len(chain[i-1][1]) <= 300:
-                    mismatch = _dimension_conflict([chain[i-1][1], expr], table)
+                    mismatch = _dimension_conflict([chain[i-1][1], expr], table, funcs)
                 if mismatch is not None:
                     detail = " と ".join(map(_dimension_label, mismatch)) if mismatch else "どの候補でも不一致"
                     level = "ERROR" if mismatch else "WARN"
@@ -3240,7 +3254,7 @@ def _check_lines(doc, subj, problem, heads=None, end=None):
         after_head = ANSWER_RE.sub("", lines[last - 1]).strip()
         bare = not after_head
         sub_cont = bool(re.match(r"^[（(]1[)）]", after_head))
-        lead_in = bare or bool(re.search(r"(?:は|[:：]|次の(?:とおり|ようになる)[。．]?)$", after_head))
+        lead_in = bare or bool(re.search(r"(?:は|[:：，,、]|次の(?:とおり|ようになる)[。．]?)$", after_head))
         for i in range(last, body_end):
             l = lines[i].strip()
             if not l:
