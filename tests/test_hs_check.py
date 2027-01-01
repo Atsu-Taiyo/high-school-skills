@@ -342,6 +342,21 @@ class TestForm(unittest.TestCase):
         self.assertNotIn("check-line", ids(GOOD_MATH + "\n---\n\n**検査**：ERROR 1 件・WARN 2 件\n"))
         multi = "**解答**\n\n$x=1$ である。\n\n**答**\n\n$a<0$ のとき　最小値 $3$\n\n$a\\geqq 0$ のとき　最小値 $1$\n"
         self.assertNotIn("after-answer", ids(multi))
+        # **答** に続く別行の数式・境界条件・小問ごとの散文答は after-answer にしない
+        for ok_multi in (
+            "**解答**\n\n$x=1$ である。\n\n**答**　$(a,b)$ は\n$$\n(1,2)\n$$\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**\n$$\ny\\geqq 0\n$$\nただし，境界はすべて含む。\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**\n\n(1) 光路差は $2nd$。位相差は $0$。\n\n(2) $d=\\dfrac{\\lambda}{4n}$\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**　(1) $x=1$\n\n　　　(2) $y=2$\n",
+        ):
+            self.assertNotIn("after-answer", ids(ok_multi), ok_multi)
+        # **答** の後に推論が続く場合は見逃さず after-answer を出す
+        for bad_after in (
+            "**解答**\n\n$x=1$ である。\n\n**答**　(1) $x=1$\n\n(2) $x=1$ を代入すると $y=2$。よって $y=2$ である。\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**\n\n(2) $x=1$ を代入すると $y=2$。よって $y=2$ である。\n",
+            "**解答**\n\n$x=1$ である。\n\n**答**\n$$\ny\\geqq 0\n$$\nただし，なぜなら $x=1$ だから。よって成り立つ。\n",
+        ):
+            self.assertIn("after-answer", ids(bad_after, level=STYLE), bad_after)
 
     def test_bullets(self):
         self.assertIn("bullet", ids(answer("- $x>0$ のとき\n- $x<0$ のとき")))
@@ -542,8 +557,25 @@ class TestFirstSeenKinds(unittest.TestCase):
                      "$C=4.7\\ \\mu\\mathrm{F}=4.7\\times10^{-6}\\ \\mathrm{F}$ である。"):
             self.assertEqual(ids(answer(line), "physics") & {"calc", "calc-scale", "unit-quantity", "unit-equation", "root"}, set(), line)
         for line in ("$(x-1)-(x-4)=7$，すなわち $3=7$ となり，解はない。",
-                     "真数は正であるから $x>1$。$\\log_{2}(x-1)+\\log_{2}(x+1)=\\log_{2}(x-1)(x+1)=\\log_{2}(x^{2}-1)$ である。"):
-            self.assertEqual(ids(answer(line)) & {"calc", "algebra"}, set(), line)
+                     "真数は正であるから $x>1$。$\\log_{2}(x-1)+\\log_{2}(x+1)=\\log_{2}(x-1)(x+1)=\\log_{2}(x^{2}-1)$ である。",
+                     "$$\n\\int_{0}^{x}t\\,dt\n>\\frac{x^{2}}{3}\n$$",
+                     "$v_{\\max}=\\dfrac{mg\\sin\\theta}{k}\\sqrt{\\dfrac{k}{m}}=g\\sin\\theta\\sqrt{\\dfrac{m}{k}}$",
+                     "$\\log_{2}4\\sqrt{2}=\\dfrac{5}{2}$",
+                     "$\\log 2\\sqrt{2}=\\dfrac{3}{2}\\log 2$",
+                     "$\\log_{3}9\\sqrt{3}=\\dfrac{5}{2}$",
+                     "$\\log_{10}2\\sqrt{5}=\\log_{10}2+\\dfrac{1}{2}\\log_{10}5$",
+                     "$\\dfrac{1}{2}\\log 12=\\log 2\\sqrt{3}$"):
+            self.assertEqual(ids(answer(line)) & {"calc", "algebra", "display-blank"}, set(), line)
+        # 対数＋根号の誤計算は見逃さず calc ERROR にする
+        for bad_log in ("$\\log_{2}4\\sqrt{2}=2\\sqrt{2}$", "$\\log 2\\sqrt{2}=\\sqrt{2}\\log 2$"):
+            self.assertIn("calc", ids(answer(bad_log), level="ERROR"), bad_log)
+        # 隣り合う文中数式 $a$$b$ や，複数行 $$ を閉じた直後に本文が続く行でも，後続の引用行（>）を引き続き除外する
+        self.assertNotIn("scope-arc", ids(answer("$a$$b$\n> $\\arcsin x$ を求める。\n")))
+        self.assertNotIn("scope-arc", ids(answer("$$\nx=1$$ である。\n> $\\arcsin x$ を求める。\n")))
+        # 三角関数単体の値（無次元）は unit-missing にせず，積を含む物理量の単位抜けは見逃さない
+        self.assertNotIn("unit-missing", ids(answer("張力は $\\cos\\theta=-1$ となる最高点で最小となる。"), "physics"))
+        for bad_unit in ("張力は $\\cos\\theta\\times 9.8=4.9$ である。", "張力は $\\sin\\theta\\cdot mg=4.9$ となる。"):
+            self.assertIn("unit-missing", ids(answer(bad_unit), "physics", level="WARN"), bad_unit)
         self.assertIn("calc", ids(answer("$W=3.0\\times3.43=1.2\\times10\\ \\mathrm{J}$ である。"), "physics"))
         self.assertIn("calc-scale", ids(answer("$C=4.7\\ \\mu\\mathrm{F}=4.7\\times10^{-5}\\ \\mathrm{F}$ である。"), "physics"))
 

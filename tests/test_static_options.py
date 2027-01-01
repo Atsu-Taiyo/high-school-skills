@@ -33,6 +33,11 @@ class TestMode(unittest.TestCase):
                 self.assertEqual(findings(text + REPORT, mode="standard"), {})
         self.assertEqual(findings(BODY, mode="answer-only"), {})
         self.assertEqual(findings(BODY + REPORT, "physics", mode="answer-only", require_report=True), {})
+        # 標準モードの【ポイント】内箇条書きは許容し，【解答】内の箇条書きは引き続き指摘する
+        note_bullet = STANDARD + "【ポイント】\n- 境界を確認する。\n- 単位をそろえる。\n"
+        self.assertNotIn("bullet", findings(note_bullet, mode="standard"))
+        ans_bullet = "【考え方】\n整理する。\n【解答】\n- $x=1$ である。\n**答**　$x=1$\n"
+        self.assertIn("bullet", findings(ans_bullet, mode="standard"))
 
     def test_bad_structure(self):
         for mode, text in [
